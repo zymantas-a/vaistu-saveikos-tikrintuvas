@@ -20,8 +20,9 @@
 | Situacija | Ką rodo programėlė |
 |---|---|
 | Pavadinimas neatpažintas arba medžiagos DDInter nėra | ❌ / ⛔ ir pranešimas, kad sąveikos netikrintos |
-| Pavadinimas atpažintas apytiksliai | 🟡 ir prašymas patikrinti |
-| Sunkumas prognozuotas AI modelio | ⚠️ „PROGNOZUOTA – naudokite atsargiai“, tikimybės, SHAP |
+| Pavadinimas atpažintas apytiksliai | 🟡 ir laukelis atitikmeniui patvirtinti, pakeisti ar praleisti |
+| Sąveika yra, bet sunkumo nustatyti nepavyko | 🟣 „Sunkumas nenustatytas“ – kategorija nepriskiriama |
+| Sunkumas prognozuotas AI modelio | ⚠️ „PROGNOZUOTA – naudokite atsargiai“, statistinis įvertis (ne medicininė tikimybė), SHAP paaiškinimas (ne farmakologinis mechanizmas) |
 | AI modelis nėra tikras (< 60 %) | ⚠️ papildomas įspėjimas |
 | Sąveika nustatyta tik taisyklėmis | ⚠️ „GALIMA, o ne patvirtinta sąveika“ |
 | Taisyklės ir DDInter vertina skirtingai | ⚠️ nurodomas griežtesnis vertinimas |

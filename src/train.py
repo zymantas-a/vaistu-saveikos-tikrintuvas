@@ -57,6 +57,62 @@ def metrics(y_true, y_pred) -> dict:
     }
 
 
+def calibration_stats(y_true, probs, n_bins: int = 10) -> dict:
+    """Brier balas (daugiaklasis), log-loss ir ECE (prognozuotos klasės patikimumas)."""
+    onehot = np.eye(3)[y_true]
+    brier = float(np.mean(np.sum((probs - onehot) ** 2, axis=1)))
+    eps = 1e-15
+    logloss = float(-np.mean(np.log(np.clip(probs[np.arange(len(y_true)), y_true], eps, 1))))
+    conf = probs.max(1)
+    correct = (probs.argmax(1) == y_true).astype(float)
+    bins = np.linspace(0, 1, n_bins + 1)
+    idx = np.clip(np.digitize(conf, bins) - 1, 0, n_bins - 1)
+    ece, table = 0.0, []
+    for b in range(n_bins):
+        m = idx == b
+        if m.sum() == 0:
+            continue
+        gap = abs(conf[m].mean() - correct[m].mean())
+        ece += m.mean() * gap
+        table.append({"bin": f"{bins[b]:.1f}–{bins[b + 1]:.1f}", "n": int(m.sum()),
+                      "vid_tikimybe": round(float(conf[m].mean()), 3),
+                      "tikslumas": round(float(correct[m].mean()), 3)})
+    return {"brier": brier, "log_loss": logloss, "ece": float(ece), "bins": table}
+
+
+def plot_calibration(y_true, probs, path, n_bins: int = 10):
+    fig, axes = plt.subplots(1, 4, figsize=(15, 3.8))
+    bins = np.linspace(0, 1, n_bins + 1)
+    for k, lvl in enumerate(F.LEVELS):
+        ax = axes[k]
+        p, t = probs[:, k], (y_true == k).astype(float)
+        idx = np.clip(np.digitize(p, bins) - 1, 0, n_bins - 1)
+        xs, ys, ns = [], [], []
+        for b in range(n_bins):
+            m = idx == b
+            if m.sum() >= 20:
+                xs.append(p[m].mean()); ys.append(t[m].mean()); ns.append(m.sum())
+        ax.plot([0, 1], [0, 1], ls="--", color="#999", lw=1, label="ideali kalibracija")
+        ax.plot(xs, ys, "o-", color=COLORS[lvl], label="modelis")
+        ax.set_title(f"Klasė: {LEVEL_LT[lvl]}", fontsize=11)
+        ax.set_xlabel("Prognozuota tikimybė")
+        if k == 0:
+            ax.set_ylabel("Tikrasis dažnis")
+        ax.set_xlim(0, 1); ax.set_ylim(0, 1)
+        ax.spines[["top", "right"]].set_visible(False)
+        ax.legend(fontsize=7, loc="upper left")
+    ax = axes[3]
+    ax.hist(probs.max(1), bins=20, range=(0, 1), color="#3B6EA8")
+    ax.set_title("Prognozių užtikrintumas", fontsize=11)
+    ax.set_xlabel("Didžiausia tikimybė")
+    ax.set_ylabel("Porų skaičius")
+    ax.spines[["top", "right"]].set_visible(False)
+    fig.suptitle("LightGBM tikimybių kalibravimas (testo imtis)", fontsize=12)
+    fig.tight_layout()
+    fig.savefig(path, dpi=150)
+    plt.close(fig)
+
+
 def class_weights(y) -> np.ndarray:
     counts = np.bincount(y, minlength=3)
     w = len(y) / (3 * counts)
@@ -236,6 +292,15 @@ def main():
     fig.savefig(os.path.join(FIGS, "07_shap_svarbiausi.png"), dpi=150)
     plt.close(fig)
 
+    # Tikimybių kalibravimas
+    probs_te = best_booster.predict(Xte)
+    calib = calibration_stats(yte, probs_te)
+    prior = np.bincount(train_df.y, minlength=3) / len(train_df)
+    calib_prior = calibration_stats(yte, np.tile(prior, (len(yte), 1)))
+    plot_calibration(yte, probs_te, os.path.join(FIGS, "08_kalibravimas.png"))
+    print(f"Kalibravimas: Brier {calib['brier']:.4f} (bazinis {calib_prior['brier']:.4f}), "
+          f"ECE {calib['ece']:.4f}, log-loss {calib['log_loss']:.4f}")
+
     # ---------------- 2 eksperimentas: nauji (nematyti) vaistai ----------------
     rng = np.random.default_rng(SEED)
     all_drugs = pd.unique(pd.concat([lab.drug_a, lab.drug_b]))
@@ -256,7 +321,8 @@ def main():
     with open(os.path.join(MODELS, "model_meta.json"), "w", encoding="utf-8") as f:
         json.dump({"features": list(X_all.columns), "levels": F.LEVELS, "balanced": best_bal,
                    "best_iteration": int(best_booster.best_iteration),
-                   "trained_on_pairs": int(len(lab)), "model_choice": best_key}, f,
+                   "trained_on_pairs": int(len(lab)), "model_choice": best_key,
+                   "trained_at": time.strftime("%Y-%m-%d")}, f,
                   ensure_ascii=False, indent=2)
 
     # ---------------- Ataskaita ----------------
@@ -267,6 +333,8 @@ def main():
                     "class_counts": lab.level.value_counts().to_dict()},
         "experiment_random_split": res, "best_model": best_key,
         "experiment_cold_drugs": res_cold, "best_model_cold": best_cold,
+        "calibration": {"lightgbm": calib, "prior_baseline": {k: calib_prior[k] for k in
+                                                               ("brier", "log_loss", "ece")}},
         "classification_report": classification_report(
             yte, preds[best_key], target_names=F.LEVELS, output_dict=True),
     }
@@ -287,10 +355,17 @@ def main():
     md = ("## 1 eksperimentas – atsitiktinis porų padalijimas (80/20)\n\n" + table(res) +
           f"\n\nGeriausias modelis: **{best_key}**\n\n"
           "## 2 eksperimentas – nauji vaistai (10 % vaistų neįtraukta į mokymą)\n\n" +
-          table(res_cold) + f"\n\nGeriausias modelis: **{best_cold}**\n")
+          table(res_cold) + f"\n\nGeriausias modelis: **{best_cold}**\n\n"
+          "## Tikimybių kalibravimas (1 eksperimento testo imtis)\n\n"
+          "| Rodiklis | LightGBM | Bazinis (klasių dažniai) |\n|---|---|---|\n"
+          f"| Brier balas (mažiau – geriau) | {calib['brier']:.4f} | {calib_prior['brier']:.4f} |\n"
+          f"| Log-loss (mažiau – geriau) | {calib['log_loss']:.4f} | {calib_prior['log_loss']:.4f} |\n"
+          f"| ECE (mažiau – geriau) | {calib['ece']:.4f} | {calib_prior['ece']:.4f} |\n")
     with open(os.path.join(REPORTS, "metrics_table.md"), "w", encoding="utf-8") as f:
         f.write(md)
     print(md)
+    from . import provenance
+    provenance.main()
 
 
 if __name__ == "__main__":

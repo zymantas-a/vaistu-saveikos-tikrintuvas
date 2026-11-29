@@ -15,6 +15,9 @@ nepakeičia klinikinės duomenų bazės ir specialisto vertinimo.
 """
 from __future__ import annotations
 
+# Atnaujinkite datą, kai keičiate šį failą (rodoma programėlėje ir data/sources.json)
+KB_UPDATED = "2026-11-30"
+
 # --------------------------------------------------------------------------
 # 1. Rizikos klasės
 # --------------------------------------------------------------------------
@@ -183,6 +186,11 @@ RISK_CLASSES: dict[str, dict] = {
             "Aluminum hydroxide", "Sucralfate", "Lanthanum carbonate", "Sevelamer",
             "Bismuth subsalicylate"],
     },
+    "statin": {
+        "lt": "statinai (įskaitant raudonųjų mielių ryžių monakoliną K)",
+        "members": ["Atorvastatin", "Rosuvastatin", "Simvastatin", "Pravastatin", "Lovastatin",
+                    "Fluvastatin", "Pitavastatin", "Cerivastatin"],
+    },
     "pde5": {
         "lt": "PDE5 inhibitoriai",
         "members": ["Sildenafil", "Tadalafil", "Vardenafil", "Avanafil"],
@@ -251,6 +259,10 @@ RULES: list[dict] = [
      "effect": "Sumažėjęs vaisto įsisavinimas ir poveikis.",
      "mechanism": "Mineralai virškinamajame trakte suriša vaistą į sunkiai įsisavinamus junginius.",
      "advice": "Vartokite atskirai – dažniausiai su 2–4 val. pertrauka (tiksliai – pakuotės lapelyje)."},
+    {"id": "statin_dup", "a": ["statin"], "b": ["statin"], "level": "Major",
+     "effect": "Dviguba statinų dozė – raumenų pažeidimo (miopatijos, rabdomiolizės) ir kepenų pažeidimo rizika.",
+     "mechanism": "Abi medžiagos slopina tą patį fermentą (HMG-KoA reduktazę) – vienos grupės vaistai dubliuojasi.",
+     "advice": "Paprastai du statinai kartu nevartojami. Raudonųjų mielių ryžių papildų nevartokite su paskirtu statinu be gydytojo žinios."},
     {"id": "pde5_nitrate", "a": ["pde5"], "b": ["nitrate"], "level": "Major",
      "effect": "Staigus ir pavojingas kraujospūdžio kritimas, alpimas.",
      "mechanism": "Abi grupės plečia kraujagysles per cGMP kelią – poveikis stipriai sustiprėja.",
@@ -451,6 +463,10 @@ GENERIC_ALIASES: dict[str, tuple[list[str], str | None]] = {
     "q10": (["Coenzyme Q10"], None), "koenzimas q10": (["Coenzyme Q10"], None),
     "probiotikai": (["Lactobacillus acidophilus"], "Naudojamas Lactobacillus acidophilus kaip atstovas."),
     "aspirinas": (["Acetylsalicylic acid"], None),
+    "raudonuju mieliu ryziai": (["Lovastatin"], "Raudonųjų mielių ryžių monakolinas K chemiškai yra lovastatinas."),
+    "red yeast rice": (["Lovastatin"], "Red yeast rice monacolin K is chemically identical to lovastatin."),
+    "monakolinas k": (["Lovastatin"], "Monakolinas K chemiškai yra lovastatinas."),
+    "monakolinas": (["Lovastatin"], "Monakolinas K chemiškai yra lovastatinas."),
 }
 
 # --------------------------------------------------------------------------
@@ -508,12 +524,25 @@ BRANDS: dict[str, list[str]] = {
     "Vigantol": ["Cholecalciferol"], "Vigantoletten": ["Cholecalciferol"],
     "Detrimax": ["Cholecalciferol"], "Persen": ["Valerian"],
     "Valocordin": ["Phenobarbital"], "Corvalol": ["Phenobarbital"],
+    # Aterolip papildų serija (sudėtis skiriasi tarp variantų)
+    "Aterolip": ["Lovastatin"],
+    "Aterolip Complex": ["Turmeric", "Niacin", "Cyanocobalamin"],
+    "Aterolip D": ["Chromium picolinate", "Pyridoxine", "Cholecalciferol"],
+    "Aterolip 5D": ["Cholecalciferol", "Ascorbic acid", "Zinc gluconate", "Melatonin"],
+    "Aterolip Fiber": ["Plantago seed"],
 }
 BRAND_NOTES = {
     "Magne B6": "Preparate yra magnio laktatas; naudojamas magnio oksidas kaip atstovas.",
     "Persen": "Sudėtyje yra ir melisos bei mėtų ekstraktų – jų sąveikos netikrinamos.",
     "Valocordin": "Sudėtyje yra ir etilo bromizovalerato – jo sąveikos netikrinamos.",
     "Corvalol": "Sudėtyje yra ir etilo bromizovalerato – jo sąveikos netikrinamos.",
+    "Aterolip": ("Sudėtyje raudonųjų mielių ryžių monakolinas K (chemiškai tas pats kaip lovastatinas, "
+                 "~10 mg), berberinas ir flavonoidai. Tikrinamas lovastatinas; berberino ir flavonoidų "
+                 "sąveikos netikrinamos. Patikrinkite, ar turite būtent šį Aterolip variantą."),
+    "Aterolip Complex": "Cholino ir alyvmedžio lapų ekstrakto sąveikos netikrinamos.",
+    "Aterolip D": "Cinamono sąveikos netikrinamos; chromo forma – atstovaujanti (chromo pikolinatas).",
+    "Aterolip 5D": "Kvercetino sąveikos netikrinamos.",
+    "Aterolip Fiber": "Beta gliukanų sąveikos netikrinamos; skaidulos gali mažinti kitų vaistų įsisavinimą.",
 }
 
 # --------------------------------------------------------------------------
@@ -534,4 +563,7 @@ NOT_IN_DB: dict[str, str] = {
     "piracetamas": "Piracetamas (Nootropil)", "nootropil": "Piracetamas (Nootropil)",
     "ambroksolis": "Ambroksolis (Lazolvan)", "lazolvan": "Ambroksolis (Lazolvan)",
     "validolis": "Validolis",
+    "berberinas": "Berberinas", "berberine": "Berberinas",
+    "kvercetinas": "Kvercetinas", "quercetin": "Kvercetinas",
+    "cholinas": "Cholinas", "choline": "Cholinas",
 }

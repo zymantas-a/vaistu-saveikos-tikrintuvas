@@ -1,0 +1,117 @@
+{
+  "generated_at": "2026-11-30",
+  "ddinter": {
+    "version": "DDInter v1 (atsisiuntimai pagal ATC grupes, 14 failų)",
+    "publication": "Xiong G. ir kt. DDInter: an online drug–drug interaction database. Nucleic Acids Research, 2022, 50(D1):D1200–D1207",
+    "original_site": "https://ddinter.scbdd.com",
+    "obtained_from": "https://huggingface.co/datasets/amulyakh/drug-interactions-data (failai ddinter/ddinter_<ATC>.csv)",
+    "retrieved_at": "2026-11-25",
+    "newer_version": "DDInter 2.0 (https://ddinter2.scbdd.com, NAR 2025) – neįtraukta: kuriant projektą svetainė nebuvo pasiekiama automatiniam atsisiuntimui. Atnaujinimui reikia pakeisti data/raw/ failus, pritaikyti src/data_prep.py ir iš naujo paleisti src.train.",
+    "raw_files": [
+      {
+        "file": "data/raw/ddinter/ddinter_A.csv",
+        "rows": 56367,
+        "sha256": "a22ca451d2b755ca2331886f7e00540c86f555f9f55704a59a19c691251f52e0"
+      },
+      {
+        "file": "data/raw/ddinter/ddinter_B.csv",
+        "rows": 15140,
+        "sha256": "76de5115a55587f0e822e1096b684fd3ddde058fbefcbb19896df58820ace130"
+      },
+      {
+        "file": "data/raw/ddinter/ddinter_C.csv",
+        "rows": 60454,
+        "sha256": "0885978959af84e183cfc86c8bcb48536f690a4c7e951eff06607a5616883aeb"
+      },
+      {
+        "file": "data/raw/ddinter/ddinter_D.csv",
+        "rows": 25681,
+        "sha256": "c0627ec39965dbe27829e4934cd20d71eb079f4e373287678737bba9423a306a"
+      },
+      {
+        "file": "data/raw/ddinter/ddinter_G.csv",
+        "rows": 34282,
+        "sha256": "6a4d8d1eaac6da1ffc54bd23a625f9c5e28e3ca37bd26b3bca4d2cc26505fb99"
+      },
+      {
+        "file": "data/raw/ddinter/ddinter_H.csv",
+        "rows": 11727,
+        "sha256": "f0f925f0ba1ee68c4668d3e7a6732719b34623b22a0f5d017f9090e59f63c88e"
+      },
+      {
+        "file": "data/raw/ddinter/ddinter_J.csv",
+        "rows": 44414,
+        "sha256": "e5dbb8e5cb3179905b426ee4a2ee5c93756c38cdd54215a55c5b8255a5b14e04"
+      },
+      {
+        "file": "data/raw/ddinter/ddinter_L.csv",
+        "rows": 65389,
+        "sha256": "f54f4486cc00344f8c86508c31c2ca3fad6d1d37ec3af5bcf609b4bbda5507ef"
+      },
+      {
+        "file": "data/raw/ddinter/ddinter_M.csv",
+        "rows": 22097,
+        "sha256": "2a57eb78818803b4662116490023c20c8bbfe145e60c35680a0efb8ac635a0ad"
+      },
+      {
+        "file": "data/raw/ddinter/ddinter_N.csv",
+        "rows": 91595,
+        "sha256": "854733ff382210b030bcece135113f01ca3f6924d3803feca2ff71c1d939c797"
+      },
+      {
+        "file": "data/raw/ddinter/ddinter_P.csv",
+        "rows": 5492,
+        "sha256": "83f8c0edb20d09ef29b8500b48f9623e208379525688ade9e70a7df2d8749d55"
+      },
+      {
+        "file": "data/raw/ddinter/ddinter_R.csv",
+        "rows": 30563,
+        "sha256": "1c39c3d4a6e41659b7a988538d7f363867592abc6f41a815de8746f6e2150574"
+      },
+      {
+        "file": "data/raw/ddinter/ddinter_S.csv",
+        "rows": 32430,
+        "sha256": "c3888df996d97ebf1346b11a98df0b334cfa3c150a89a31150ffd354eebcbfe5"
+      },
+      {
+        "file": "data/raw/ddinter/ddinter_V.csv",
+        "rows": 12024,
+        "sha256": "353973fb300453946aea95733e8fb52338e4b59426d2ce6ca318363d4f84f10a"
+      }
+    ]
+  },
+  "processed_files": [
+    {
+      "file": "data/processed/drugs.csv",
+      "rows": 1971,
+      "sha256": "aec8757510334d1810ba5a959d7c555d4d1c49d57a13ab5aed3075329718bf41"
+    },
+    {
+      "file": "data/processed/pairs.csv.gz",
+      "rows": 234981,
+      "sha256": "e24964e5f951d014619d39a4739dd320d860a35407ecf3d8f41c1cd0dbc0b158"
+    }
+  ],
+  "knowledge_base": {
+    "file": "src/knowledge.py",
+    "updated_at": "2026-11-30",
+    "risk_classes": 23,
+    "rules": 15,
+    "lt_names": 249,
+    "brands": 133,
+    "generic_aliases": 41,
+    "curated_pairs": 12,
+    "curated_sources": [
+      "Bailey DG ir kt. Grapefruit–medication interactions. CMAJ 2013;185(4):309–316; FDA: Grapefruit Juice and Some Drugs Don't Mix",
+      "NCCIH: Coenzyme Q10 (informacinis lapas)"
+    ]
+  },
+  "model": {
+    "file": "models/lightgbm_severity.txt.gz",
+    "sha256": "1d23ae66da9151e1dd3e15a2bd663691ea4de011ed287e26bacb4e742905df49",
+    "trained_at": "2026-11-30",
+    "algorithm": "LightGBM (multiclass)",
+    "trained_on_pairs": 192566,
+    "n_features": 64
+  }
+}

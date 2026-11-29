@@ -24,8 +24,17 @@ FORM_WORDS = {
     "dengtos", "sl", "sr", "xr", "xl", "cr", "mr", "tablets", "capsules", "tablet", "capsule",
     "kramtomosios", "putojancios", "injekcinis", "ampules", "kremas", "gelis", "tepalas",
 }
+DOSE_ONLY_RE = re.compile(
+    r"\b\d+([.,]\d+)?\s*(mg|g|mcg|µg|μg|ug|ml|tv|iu|vv|mmol)\b", re.I)
+SKIP = "— praleisti (netikrinti) —"
 FUZZY_ACCEPT = 90      # >= : priimame automatiškai (pažymime kaip „apytikslis“)
 FUZZY_SUGGEST = 75     # >= : siūlome kaip galimą variantą
+
+
+def extract_dose(text: str) -> str | None:
+    """Išsaugo įvestą dozę rodymui (į sąveikų vertinimą ji neįtraukiama)."""
+    found = [m.group(0) for m in DOSE_ONLY_RE.finditer(text)]
+    return ", ".join(found) if found else None
 
 
 def strip_accents(s: str) -> str:
@@ -71,7 +80,7 @@ def en_to_lt_stem(name: str) -> str:
 @dataclass
 class Resolution:
     query: str
-    status: str                 # exact | approx | suggest | not_in_db | unknown
+    status: str                 # exact | approx | confirmed | suggest | skipped | not_in_db | unknown
     substances: list[str] = field(default_factory=list)
     label: str = ""             # kaip atpažinta (rodymui)
     note: str | None = None
@@ -108,6 +117,14 @@ class Matcher:
         self._choices = list(self.index.keys())
 
     def resolve(self, query: str) -> Resolution:
+        m = re.match(r"^\s*([^()]*?)\s*\((.+)\)\s*$", query)
+        if m and clean(query) not in self.index:
+            name, inner = m.group(1).strip(), m.group(2)
+            outer = self.resolve(name) if name else None
+            # „Xylometazoline (nasal)“ tipo pavadinimus paliekame įprastam atpažinimui
+            if not (outer and outer.status == "exact" and len(inner.split()) == 1
+                    and not re.search(r"[,;+]", inner)):
+                return self._resolve_composition(query, name, inner)
         q = clean(query)
         if not q:
             return Resolution(query, "unknown", note="Tuščias įrašas.")
@@ -163,7 +180,29 @@ class Matcher:
             return Resolution(query, "suggest", [], "", "Nepavyko vienareikšmiškai atpažinti.", sugg,
                               sugg[0][1])
         return Resolution(query, "unknown", note="Pavadinimas neatpažintas – šios medžiagos sąveikos "
-                                                 "netikrinamos.")
+                                                 "netikrinamos. Patarimas: nurodykite sudėtį skliaustuose, "
+                                                 "pvz., „Pavadinimas (magnis, vitaminas B6)“.")
+
+    def _resolve_composition(self, query: str, name: str, inner: str) -> Resolution:
+        """Vartotojo nurodyta sudėtis skliaustuose."""
+        subs, ok_parts, bad, approx = [], [], [], False
+        for part in re.split(r"[,;+]|\bir\b", inner):
+            if not part.strip():
+                continue
+            r = self.resolve(part.strip())
+            if r.status in ("exact", "approx") and r.substances:
+                subs += [s for s in r.substances if s not in subs]
+                ok_parts.append(part.strip())
+                approx |= r.status == "approx"
+            else:
+                bad.append(part.strip())
+        notes = ["Sudėtis nurodyta vartotojo."]
+        if bad:
+            notes.append("Neatpažinta / bazėje nėra: " + ", ".join(bad) + " – jų sąveikos netikrinamos.")
+        if not subs:
+            return Resolution(query, "unknown", note=" ".join(notes))
+        label = (name or "Preparatas") + " → " + " + ".join(subs)
+        return Resolution(query, "approx" if (approx or bad) else "exact", subs, label, " ".join(notes))
 
     def _subs_for_label(self, label: str) -> list[str]:
         if label in self.names:
@@ -178,5 +217,8 @@ class Matcher:
 
 
 def split_input(text: str) -> list[str]:
-    parts = re.split(r"[\n,;+]|\bir\b|\band\b", text)
-    return [p.strip() for p in parts if p and p.strip()]
+    """Skaido sąrašą, bet NEskaido skliaustų viduje: „Aterolip (lovastatinas, berberinas)“."""
+    protected = re.sub(r"\(([^)]*)\)", lambda m: "(" + m.group(1).replace(",", "\x00")
+                       .replace(";", "\x00").replace("+", "\x00") + ")", text)
+    parts = re.split(r"[\n,;+]|\bir\b|\band\b", protected)
+    return [p.replace("\x00", ",").strip() for p in parts if p and p.strip()]

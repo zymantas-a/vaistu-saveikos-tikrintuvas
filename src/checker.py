@@ -13,11 +13,14 @@ import pandas as pd
 
 from . import features as F
 from . import knowledge as K
-from .matching import Matcher, Resolution, split_input
+from .matching import SKIP, Matcher, Resolution, extract_dose, split_input
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 LEVEL_RANK = {"Minor": 0, "Moderate": 1, "Major": 2}
-LEVEL_LT = {"Major": "Didelė rizika", "Moderate": "Vidutinė rizika", "Minor": "Maža rizika"}
+LEVEL_LT = {"Major": "Didelė rizika", "Moderate": "Vidutinė rizika", "Minor": "Maža rizika",
+            "Unknown": "Sunkumas nenustatytas"}
+# Rūšiavimui: „sunkumas nenustatytas“ rodomas po vidutinės, prieš mažą riziką.
+SORT_RANK = {"Major": 3, "Moderate": 2, "Unknown": 1.5, "Minor": 1}
 AI_CONFIDENCE_MIN = 0.60
 
 
@@ -39,6 +42,10 @@ class Entry:
     def substances(self) -> list[str]:
         return self.res.substances
 
+    @property
+    def dose(self) -> str | None:
+        return extract_dose(self.query)
+
 
 @dataclass
 class PairResult:
@@ -46,7 +53,7 @@ class PairResult:
     b: str
     from_a: str
     from_b: str
-    level: str | None              # Major/Moderate/Minor arba None
+    level: str | None              # Major/Moderate/Minor, Unknown (sąveika yra, sunkumas nenustatytas) arba None
     source: str                    # DDInter | DDInter + AI | Literatūra | Taisyklės | Nėra duomenų
     rules: list[dict] = field(default_factory=list)
     ai_probs: dict | None = None
@@ -56,7 +63,7 @@ class PairResult:
 
     @property
     def rank(self) -> int:
-        return LEVEL_RANK.get(self.level, -1)
+        return SORT_RANK.get(self.level, -1)
 
 
 @dataclass
@@ -97,10 +104,14 @@ class Checker:
         entries = []
         for q in split_input(text):
             r = self.matcher.resolve(q)
-            if r.status == "suggest" and overrides.get(q):
-                lab = overrides[q]
-                r = Resolution(q, "approx", self.matcher.substances_for_suggestion(lab), lab,
-                               "Pasirinkta iš pasiūlymų.", r.suggestions, r.score)
+            ov = overrides.get(q)
+            if ov and r.status in ("suggest", "approx"):
+                if ov == SKIP:
+                    r = Resolution(q, "skipped", [], "", "Praleista – šio įrašo sąveikos netikrinamos.",
+                                   r.suggestions, r.score)
+                else:
+                    r = Resolution(q, "confirmed", self.matcher.substances_for_suggestion(ov), ov,
+                                   "Patvirtinta vartotojo.", r.suggestions, r.score)
             entries.append(Entry(q, r))
         for p in picked or []:
             entries.append(Entry(display_name(p), Resolution(p, "exact", [p], display_name(p))))
@@ -159,8 +170,18 @@ class Checker:
                         pr.cautions.append("Taisyklės rodo didesnę riziką nei AI prognozė – "
                                            "rodomas griežtesnis įvertinimas.")
                 else:
-                    pr.level = rule_level or "Moderate"
-                    pr.cautions.append("Sunkumas nežinomas – AI modelis neįkeltas.")
+                    # Modelis neįkeltas: jokios numatytosios kategorijos nepriskiriame.
+                    pr.source = "DDInter"
+                    if rule_level:
+                        pr.level = rule_level
+                        pr.cautions.append(
+                            "DDInter sąveiką užfiksavo, bet sunkumo nenurodė, o AI modelis neįkeltas. "
+                            "Rodomas tik taisyklių įvertinimas – naudokite atsargiai.")
+                    else:
+                        pr.level = "Unknown"
+                        pr.cautions.append(
+                            "Sąveika DDInter užfiksuota, bet jos sunkumo NEPAVYKO NUSTATYTI (AI modelis "
+                            "neįkeltas). Pasitarkite su vaistininku.")
         elif rules:
             pr.level, pr.source = rule_level, "Taisyklės"
             pr.cautions.append("DDInter šios poros neturi, bet abi medžiagos priklauso rizikos "

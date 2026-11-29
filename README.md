@@ -24,7 +24,7 @@ Apdoroti duomenys ir apmokytas modelis jau yra repozitorijoje. Norint viską atk
 ```bash
 python -m src.data_prep     # DDInter CSV -> data/processed/   (~5 s)
 python -m src.train         # eksperimentai, grafikai, modelis   (~4 min)
-python -m pytest -q         # 18 testų
+python -m pytest -q         # 22 testai
 ```
 
 Docker:
@@ -106,6 +106,9 @@ modelis **LightGBM**. Hiperparametrai: `learning_rate=0.05`, `num_leaves=63`,
 ankstyvas sustabdymas po 50 iteracijų be pagerėjimo (validacijos imtis – 10 % mokymo).
 Paaiškinamumas: integruotas **TreeSHAP** (`pred_contrib=True`) – grafikas
 `07_shap_svarbiausi.png` ir paaiškinimas kiekvienai prognozei programėlėje.
+SHAP paaiškina, **kurie duomenų požymiai lėmė modelio prognozę**, bet tai nėra farmakologinis
+sąveikos mechanizmas. Programėlėje tai atskirta: „AI paaiškinimas (ne farmakologinis
+mechanizmas)“ ir „Galimas mechanizmas (pagal vaistų grupes)“ iš taisyklių.
 
 ## 5. Eksperimentai (Baseline vs Proposed)
 
@@ -122,7 +125,23 @@ Pilna lentelė: `reports/metrics_table.md`, `reports/metrics.json`.
 | P: LightGBM (subalansuoti svoriai) | 0.837 | 0.751 | 0.846 | 0.608 | 0.757 |
 
 **2 eksperimentas – nauji vaistai** (10 % vaistų visai neįtraukti į mokymą): LightGBM
-macro F1 **0.583** (accuracy 0.761), logistinė regresija 0.422.
+macro F1 **0.578** (accuracy 0.758), logistinė regresija 0.423.
+
+**Tikimybių kalibravimas** (1 eksperimento testo imtis, grafikas `08_kalibravimas.png`):
+
+| Rodiklis (mažiau – geriau) | LightGBM | Bazinis (klasių dažniai) |
+|---|---|---|
+| Brier balas | **0.165** | 0.399 |
+| Log-loss | **0.287** | 0.693 |
+| ECE | 0.019 | ≈0 |
+
+Prognozuotos tikimybės gana gerai atitinka tikrus dažnius. Didelės rizikos klasei modelis
+šiek tiek per daug užtikrintas (pvz., prognozė 75 % → tikras dažnis ~66 %), mažos rizikos –
+per mažai. Bazinio modelio ECE ≈ 0 tik todėl, kad jis visada spėja tą pačią klasę su tikimybe,
+lygia jos dažniui, todėl ECE vienas nėra pakankamas rodiklis ir vertinamas kartu su Brier balu.
+**Ribotumas:** kalibravimas patikrintas porose su žinomu sunkumu; poroms, kurių sunkumas
+DDInter nenurodytas (būtent jas prognozuoja programėlė), pasiskirstymas gali skirtis.
+Programėlėje tikimybės vadinamos „statistiniu įverčiu, ne medicinine tikimybe“.
 
 **Interpretacija.** Tikslumas (accuracy) čia klaidina: vien „Moderate“ spėjimas duoda 74,6 %,
 todėl pagrindinė metrika yra **macro F1**. LightGBM ją pagerina beveik 3 kartus, palyginti su
@@ -135,7 +154,7 @@ recall, bet sumažino precision ir macro F1.
 - Su naujais vaistais modelis gerokai silpnesnis (0,58 vs 0,79) – jis daug „mokosi“ iš
   vaisto istorijos.
 - Konkretus klaidos pavyzdys: *furozemidas + kalio chloridas* prognozuojamas kaip „Major“
-  (93 %), nors kliniškai šis derinys dažnai skiriamas sąmoningai. Priežastis – kalio
+  (87 %), nors kliniškai šis derinys dažnai skiriamas sąmoningai. Priežastis – kalio
   chloridas turi daug „Major“ sąveikų, ir modelis tai perkelia į šią porą. Todėl programėlėje
   kiekviena AI prognozė žymima „AI prognozė – naudokite atsargiai“.
 - 44 % Minor porų klasifikuojamos kaip Moderate (konfuzijos matrica `04_*.png`).
@@ -145,8 +164,10 @@ recall, bet sumažino precision ir macro F1.
 | Situacija | Rodoma |
 |---|---|
 | Neatpažintas pavadinimas / medžiagos DDInter nėra (pvz., metamizolas) | ❌ / ⛔, sąveikos netikrintos |
-| Apytikslis atpažinimas | 🟡 + prašymas patikrinti |
-| Neaiškus įrašas | ❓ + pasiūlymų sąrašas |
+| Apytikslis atpažinimas | 🟡 + laukelis atitikmeniui patvirtinti, pakeisti ar praleisti |
+| Neaiškus įrašas | ❓ + pasiūlymų sąrašas (be pasirinkimo – netikrinamas) |
+| Įvesta dozė | 💊 rodoma, bet į vertinimą neįtraukiama (DDInter neturi dozių duomenų) |
+| Sąveika yra, bet sunkumo nustatyti nepavyko (pvz., modelis neįkeltas) | 🟣 „Sunkumas nenustatytas“ – jokia rizikos kategorija nepriskiriama |
 | Sunkumą prognozavo AI | ⚠️ ženkliukas „AI prognozė“, tikimybės, SHAP |
 | AI tikimybė < 60 % | ⚠️ „modelis nėra tikras“ |
 | Sąveika tik pagal taisykles | ⚠️ „galima, o ne patvirtinta sąveika“ |
@@ -170,7 +191,12 @@ recall, bet sumažino precision ir macro F1.
 DDInter v1 neturi mechanizmų tekstų; neįvertinamos dozės, amžius, inkstų ir kepenų funkcija;
 dalies LT populiarių medžiagų bazėje nėra; prekinių pavadinimų sąrašas nepilnas; atskirų
 vaistų šalutiniai poveikiai (SIDER) neįtraukti – rodomi tik derinių galimi poveikiai;
-ATC grupės išvestos netiesiogiai.
+ATC grupės išvestos netiesiogiai; naudojama DDInter v1, o ne naujesnė 2.0 versija.
+
+**Duomenų atsekamumas.** Failas `data/sources.json` (generuojamas `python -m src.provenance`,
+automatiškai po `src.train`) fiksuoja duomenų versiją, šaltinį, atsisiuntimo datą, kiekvieno
+failo eilučių skaičių ir SHA-256 kontrolinę sumą, žinių bazės atnaujinimo datą (`KB_UPDATED`
+faile `src/knowledge.py`) ir modelio mokymo datą. Ši informacija rodoma ir programėlėje.
 
 ## 9. Literatūra
 
@@ -185,6 +211,6 @@ ATC grupės išvestos netiesiogiai.
 
 ## 10. Priedai
 
-- GitHub: *(įrašykite savo repozitorijos nuorodą)*
+- GitHub: https://github.com/zymantas-a/vaistu-saveikos-tikrintuvas
 - Ekrano nuotraukos: `docs/screenshots/`
 - Visi grafikai: `reports/figures/`

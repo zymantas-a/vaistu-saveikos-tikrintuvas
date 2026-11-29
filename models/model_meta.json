@@ -36,6 +36,7 @@
     "cls_hormonal_contraceptive",
     "cls_chelation_target",
     "cls_polyvalent_cation",
+    "cls_statin",
     "cls_pde5",
     "cls_nitrate",
     "rule_bleeding_major",
@@ -50,6 +51,7 @@
     "rule_cyp_inhib",
     "rule_cyp_induc",
     "rule_chelation",
+    "rule_statin_dup",
     "rule_pde5_nitrate",
     "rule_max_level",
     "topical",
@@ -69,7 +71,8 @@
     "Major"
   ],
   "balanced": false,
-  "best_iteration": 966,
+  "best_iteration": 968,
   "trained_on_pairs": 192566,
-  "model_choice": "P: LightGBM"
+  "model_choice": "P: LightGBM",
+  "trained_at": "2026-11-30"
 }

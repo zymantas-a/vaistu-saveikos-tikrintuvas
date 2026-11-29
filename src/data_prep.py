@@ -88,6 +88,8 @@ def main() -> None:
     pairs.to_csv(os.path.join(OUT_DIR, "pairs.csv.gz"), index=False)  # suspausta (GitHub limitas)
     print(f"Vaistų/medžiagų: {len(drugs)}; unikalių porų: {len(pairs)}")
     print(pairs.level.value_counts().to_string())
+    from . import provenance
+    provenance.main()
 
 
 if __name__ == "__main__":
