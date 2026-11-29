@@ -94,7 +94,7 @@ yra vaisto poros (žr. `src/data_prep.py`). Duomenų pasiskirstymas – `reports
 
 **Užduotis:** pagal vaistų poros požymius prognozuoti sąveikos sunkumą (3 klasės).
 
-**Požymiai (62):** abiejų vaistų ATC grupės, farmakologinės rizikos klasės, suveikusios
+**Požymiai (64):** abiejų vaistų ATC grupės, farmakologinės rizikos klasės, suveikusios
 taisyklės, vietinio vartojimo forma, papildo žymė ir vaisto „istorija“ (sąveikų skaičius,
 Major/Minor dalis). Istorijos požymiai mokymo eilutėms skaičiuojami **out-of-fold** (5 dalys),
 kad nebūtų tikslo nutekėjimo.
