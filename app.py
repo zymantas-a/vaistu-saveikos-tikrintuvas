@@ -448,7 +448,7 @@ with tab_check:
     opts = list(option_map())
     st.multiselect(
         "Ką vartojate? Įrašykite vaistą, papildą ar prekinį pavadinimą ir spauskite Enter",
-        options=opts, key="items", accept_new_options=True, select_all=False,
+        options=opts, key="items", accept_new_options=True, select_all=False, filter_mode="contains",
         placeholder="pvz., Nurofen, varfarinas, žuvų taukai…",
         help="Tinka lietuviški, angliški ir prekiniai pavadinimai, dozės nebūtinos. Jei programa "
              "preparato nežino, įrašykite sudėtį skliaustuose: Pavadinimas (magnis, vitaminas B6).")

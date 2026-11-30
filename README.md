@@ -9,7 +9,7 @@ programėlė aiškiai įspėja naudotis atsargiai.
 
 ![Pavyzdys](docs/screenshots/pavyzdys_1.png)
 
-🎬 **Vaizdo demonstracija (~70 s):** [docs/demo.mp4](docs/demo.mp4)
+🎬 **Vaizdo demonstracija telefone (~90 s):** [docs/demo.mp4](docs/demo.mp4)
 
 ---
 
@@ -25,8 +25,8 @@ Apdoroti duomenys ir apmokytas modelis jau yra repozitorijoje. Norint viską atk
 
 ```bash
 python -m src.data_prep     # DDInter CSV -> data/processed/   (~5 s)
-python -m src.train         # eksperimentai, grafikai, modelis   (~4 min)
-python -m pytest -q         # 22 testai
+python -m src.train         # eksperimentai, grafikai, modelis   (~8 min)
+python -m pytest -q         # 27 testai
 python -m src.fetch_data    # ar šaltinio duomenys pasikeitė (nieko nekeičia)
 ```
 
@@ -44,7 +44,7 @@ docker build -t saveikos . && docker run -p 8501:8501 saveikos
 |---|---|---|
 | Duomenų pobūdis | **Struktūruoti lenteliniai duomenys** (vaistų poros, ATC grupės) + trumpas **tekstas** (įvesti pavadinimai) | pandas, scikit-learn, LightGBM; tekstui – taisyklės ir neraiškusis palyginimas (rapidfuzz), sunkūs NLP modeliai nereikalingi |
 | Duomenų šaltinis | **Atviras duomenų rinkinys** (DDInter) + nedidelis rankinis literatūros papildymas | Realių žmonių duomenys nerenkami, anonimizavimo nereikia |
-| Realus laikas | **Ne griežtas**, bet interaktyvus (atsakas < 1 s) | Lengvas medžių modelis, prognozė ~ms |
+| Realus laikas | **Ne griežtas**, bet interaktyvus (atsakas ≈ 0,02 s) | Lengvas medžių modelis, prognozė ~ms |
 | Aparatūra | **Nėra** (grynai programinis) | – |
 | Sprendimo kritiškumas | **Informacinis** (pataria) | Jokių automatinių veiksmų; visur įspėjimai ir nukreipimas pas specialistą |
 
@@ -158,13 +158,13 @@ sutampa 84 % atvejų, todėl jos naudingos paaiškinimams. Subalansuoti svoriai 
 recall, bet sumažino precision ir macro F1.
 
 **Nesėkmės ir ribotumai**
-- Su naujais vaistais modelis gerokai silpnesnis (0,58 vs 0,79) – jis daug „mokosi“ iš
+- Su naujais vaistais modelis gerokai silpnesnis (0,58 vs 0,80) – jis daug „mokosi“ iš
   vaisto istorijos.
 - Konkretus klaidos pavyzdys: *furozemidas + kalio chloridas* prognozuojamas kaip „Major“
-  (87 %), nors kliniškai šis derinys dažnai skiriamas sąmoningai. Priežastis – kalio
+  (99 %), nors kliniškai šis derinys dažnai skiriamas sąmoningai. Priežastis – kalio
   chloridas turi daug „Major“ sąveikų, ir modelis tai perkelia į šią porą. Todėl programėlėje
   kiekviena AI prognozė žymima „AI prognozė – naudokite atsargiai“.
-- apie 45 % Minor porų klasifikuojamos kaip Moderate (konfuzijos matrica `04_*.png`).
+- apie 42 % Minor porų klasifikuojamos kaip Moderate (konfuzijos matrica `04_*.png`).
 
 ## 6. Įspėjimų logika („naudoti atsargiai“)
 
