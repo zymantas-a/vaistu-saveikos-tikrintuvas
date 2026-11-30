@@ -24,6 +24,7 @@ SUPERSEDES = {
     "bleeding_major": {"bleeding_moderate", "bleeding_supp"},
     "serotonin_major": {"serotonin"},
     "opioid_benzo": {"cns"},
+    "simva_limit": {"cyp_inhib"},
 }
 
 _MEMBERSHIP: dict[str, set[str]] = {}

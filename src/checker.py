@@ -118,19 +118,52 @@ class Checker:
         return entries
 
     # ------------------------------------------------------------------
-    def ai_predict(self, a: str, b: str):
+    def resolve_items(self, items: list[str], overrides: dict[str, str] | None = None,
+                      preset: dict[str, list[str]] | None = None) -> list[Entry]:
+        """Atpažįsta žetonų sąrašą. preset: iš sąrašo pasirinkti įrašai -> tikslios medžiagos."""
+        overrides, preset = overrides or {}, preset or {}
+        entries = []
+        for q in items:
+            if q in preset:
+                entries.append(Entry(q, Resolution(q, "exact", list(preset[q]), q)))
+                continue
+            entries.extend(self.resolve(q, overrides))
+        return entries
+
+    def _features(self, pairs: list[tuple[str, str]]) -> pd.DataFrame:
+        df = pd.DataFrame(pairs, columns=["drug_a", "drug_b"])
+        return F.build_features(df, self.drugs, self.stats)[self.meta["features"]]
+
+    def ai_predict_batch(self, pairs: list[tuple[str, str]]) -> dict:
+        """Visų porų sunkumo tikimybės vienu (greitu) modelio kvietimu.
+
+        SHAP paaiškinimas čia neskaičiuojamas – jis lėtas (~70 ms porai), todėl
+        skaičiuojamas tik vartotojui paprašius: žr. ai_explain().
+        """
+        if self.model is None or not pairs:
+            return {}
+        probs = self.model.predict(self._features(pairs), num_threads=1)
+        return {frozenset(p): (dict(zip(F.LEVELS, map(float, probs[i]))), None)
+                for i, p in enumerate(pairs)}
+
+    def ai_explain(self, a: str, b: str) -> list[tuple[str, float]]:
+        """SHAP paaiškinimas vienai porai: kurie požymiai labiausiai lėmė prognozę."""
         if self.model is None:
-            return None, None
-        df = pd.DataFrame({"drug_a": [a], "drug_b": [b]})
-        X = F.build_features(df, self.drugs, self.stats)[self.meta["features"]]
-        probs = self.model.predict(X)[0]
-        k = int(np.argmax(probs))
-        contrib = self.model.predict(X, pred_contrib=True)[0]
+            return []
+        X = self._features([(a, b)])
         nf = X.shape[1]
-        c = contrib.reshape(3, nf + 1)[k, :nf]
+        contrib = self.model.predict(X, pred_contrib=True, num_threads=1).reshape(3, nf + 1)
+        k = int(np.argmax(contrib.sum(axis=1)))
+        c = contrib[k, :nf]
         top = np.argsort(-np.abs(c))[:6]
-        explain = [(F.shap_label(X.columns[i]), float(c[i])) for i in top if abs(c[i]) > 1e-3]
-        return dict(zip(F.LEVELS, map(float, probs))), explain
+        return [(F.shap_label(X.columns[j]), float(c[j])) for j in top if abs(c[j]) > 1e-3]
+
+    def ai_predict(self, a: str, b: str):
+        key = frozenset((a, b))
+        if key in getattr(self, "_ai_cache", {}):
+            return self._ai_cache[key]
+        res = self.ai_predict_batch([(a, b)])
+        return res.get(key, (None, None))
 
     # ------------------------------------------------------------------
     def check_pair(self, a: str, b: str, from_a: str, from_b: str) -> PairResult:
@@ -229,6 +262,11 @@ class Checker:
 
         results = []
         subs = list(origin)
+        # AI prognozės visoms poroms su nežinomu sunkumu – vienu kvietimu
+        need_ai = [(a, b) for a, b in itertools.combinations(subs, 2)
+                   if self.pair_level.get(frozenset((a, b))) == "Unknown"
+                   and frozenset((a, b)) not in self.curated]
+        self._ai_cache = self.ai_predict_batch(need_ai)
         for a, b in itertools.combinations(subs, 2):
             # Komponentai iš to paties sudėtinio preparato (pvz., Augmentin) netikrinami tarpusavyje
             if set(origin[a]) == set(origin[b]) and len(origin[a]) == 1:

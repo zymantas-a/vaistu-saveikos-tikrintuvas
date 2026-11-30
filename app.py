@@ -4,6 +4,7 @@ Paleidimas:  streamlit run app.py
 """
 from __future__ import annotations
 
+import base64
 import html
 import io
 import json
@@ -12,57 +13,110 @@ import os
 import pandas as pd
 import streamlit as st
 
+from src import knowledge as K
 from src.checker import LEVEL_LT, Checker, display_name
-from src.matching import SKIP
+from src.matching import SKIP, split_input
+from src.report import build_report
 
 ROOT = os.path.dirname(os.path.abspath(__file__))
-COL = {"Major": "#C8382C", "Moderate": "#D98E04", "Minor": "#3E8E5E", "Unknown": "#6B5B95",
-       None: "#8C8C8C"}
-BG = {"Major": "#FDECEA", "Moderate": "#FFF6E0", "Minor": "#EAF5EE", "Unknown": "#F1EEF7",
-      None: "#F3F3F3"}
+E = html.escape
+
+# Spalvos parinktos taip, kad tekstas ant baltos atitiktų WCAG AA kontrastą (≥ 4,5:1)
+COL = {"Major": "#B4313E", "Moderate": "#9A6200", "Minor": "#2F7A4F", "Unknown": "#5B4B8A",
+       None: "#5F6B7A"}
+BG = {"Major": "#FDF1F2", "Moderate": "#FFF7E6", "Minor": "#EEF7F1", "Unknown": "#F3F0F8",
+      None: "#F4F6F9"}
 ICON = {"Major": "🔴", "Moderate": "🟠", "Minor": "🟢", "Unknown": "🟣", None: "⚪"}
+SRC_TAG = {"DDInter": "Duomenų bazė", "DDInter + AI": "AI prognozė", "Literatūra": "Literatūra",
+           "Taisyklės": "Taisyklė – galima sąveika", "Nėra duomenų": "Nėra duomenų"}
 SRC_HELP = {
-    "DDInter": "Kuruota klinikinė DDInter duomenų bazė",
-    "DDInter + AI": "Sąveika DDInter yra, sunkumą prognozavo AI modelis",
-    "Literatūra": "Rankiniu būdu įtrauktas literatūros įrašas",
-    "Taisyklės": "Farmakologinė taisyklė (galima, nepatvirtinta sąveika)",
-    "Nėra duomenų": "Duomenų apie šią porą nerasta",
+    "DDInter": "Sąveika ir jos sunkumas paimti iš kuruotos klinikinės DDInter duomenų bazės.",
+    "DDInter + AI": "Sąveika DDInter užfiksuota, bet sunkumas nenurodytas – jį prognozavo AI "
+                    "modelis. Naudokite atsargiai.",
+    "Literatūra": "Įrašas papildytas rankiniu būdu iš mokslinės literatūros (ne DDInter).",
+    "Taisyklės": "DDInter šios poros neturi, bet abi medžiagos priklauso rizikos grupėms. "
+                 "Tai GALIMA, o ne patvirtinta sąveika.",
+}
+GENERIC_EFFECT = {
+    "Major": "Derinys gali sukelti sunkių nepageidaujamų reiškinių.",
+    "Moderate": "Vienas preparatas gali sustiprinti ar susilpninti kito poveikį arba padidinti "
+                "šalutinių reiškinių riziką.",
+    "Minor": "Poveikis paprastai nedidelis ir kliniškai mažai reikšmingas.",
+    "Unknown": "Sąveika užfiksuota, bet jos pobūdis ir sunkumas nenurodyti.",
+}
+GENERIC_ADVICE = {
+    "Major": "Nevartokite kartu, kol nepasitarėte su gydytoju ar vaistininku.",
+    "Moderate": "Pasitarkite su vaistininku – gali reikėti stebėti savijautą, keisti dozę "
+                "ar vartojimo laiką.",
+    "Minor": "Paprastai papildomų veiksmų nereikia; jei atsiranda neįprastų simptomų – pasitarkite.",
+    "Unknown": "Pasitarkite su vaistininku, ar šį derinį saugu vartoti.",
+}
+# Pasikartojantys bendri įspėjimai – rodomi vieną kartą „Pastabose“, o ne kiekvienoje kortelėje
+GENERIC_NOTES = {
+    "DDInter sąveiką užfiksavo, bet sunkumo nenurodė. Sunkumas PROGNOZUOTAS":
+        "„AI prognozė“ reiškia, kad sąveika DDInter užfiksuota, bet jos sunkumą įvertino AI modelis. "
+        "Tai statistinis įvertis – naudokite atsargiai.",
+    "DDInter šios poros neturi":
+        "„Taisyklė – galima sąveika“ reiškia, kad duomenų bazėje šios poros nėra, bet abi medžiagos "
+        "priklauso rizikos grupėms. Tai galima, o ne patvirtinta sąveika.",
+    "Įrašas papildytas rankiniu":
+        "„Literatūra“ – įrašas papildytas rankiniu būdu iš mokslinės literatūros.",
+    "Mechanizmo aprašymo":
+        "Duomenų bazėje sąveikų mechanizmai neaprašyti – detales pasitikslinkite pakuotės "
+        "lapelyje arba pas vaistininką.",
+    "Papildų ir augalinių":
+        "Papildų ir augalinių preparatų sąveikų įrodymai dažnai riboti, o sudėtis tarp gamintojų "
+        "skiriasi.",
 }
 EXAMPLES = {
-    "Skausmas + kraujo skystinimas": "Nurofen 400 mg\nVarfarinas\nŽuvų taukai",
-    "Depresija + papildai": "Sertralinas\nJonažolė\nTramadolis",
-    "Širdis ir inkstai": "Ramiprilis\nFurozemidas\nIbumetin\nKalis",
-    "Statinas + greipfrutas": "Simvastatinas 40 mg\nKlaritromicinas\nGreipfrutų sultys",
-    "Skydliaukė + mineralai": "Euthyrox 50\nKalcis\nGeležis\nOmeprazolas",
+    "Skausmas + kraujo skystinimas": ["Nurofen 400 mg", "Varfarinas", "Žuvų taukai"],
+    "Depresija + papildai": ["Sertralinas", "Jonažolė", "Tramadolis"],
+    "Širdis ir inkstai": ["Ramiprilis", "Furozemidas", "Ibumetin", "Kalis"],
+    "Statinas + greipfrutas": ["Simvastatinas 40 mg", "Klaritromicinas", "Greipfrutų sultys"],
+    "Skydliaukė + mineralai": ["Euthyrox 50", "Kalcis", "Geležis", "Omeprazolas"],
 }
 
-MASCOT = os.path.join(ROOT, "assets", "kapsule.png")
+MASCOT = os.path.join(ROOT, "assets", "kapsule.png")              # naršyklės skirtuko ikona
+HEADER_IMG = os.path.join(ROOT, "assets", "kapsule_tablete.png")  # antraštės paveikslėlis
 st.set_page_config(page_title="Vaistų sąveikų tikrintuvas",
-                   page_icon=MASCOT if os.path.exists(MASCOT) else "💊", layout="wide")
+                   page_icon=MASCOT if os.path.exists(MASCOT) else "💊",
+                   layout="wide", initial_sidebar_state="collapsed")
 
 st.markdown("""
 <style>
-.block-container {padding-top: 1.6rem; max-width: 1200px;}
-.card {border-radius: 10px; padding: 14px 16px 10px 16px; margin: 0 0 12px 0;
-       border: 1px solid #e6e6e6; border-left-width: 6px; background: #fff;}
-.card h4 {margin: 0 0 4px 0; font-size: 1.05rem;}
-.badge {display:inline-block; padding: 2px 10px; border-radius: 999px; color: #fff;
-        font-size: .78rem; font-weight: 600; margin-right: 6px; vertical-align: middle;}
-.src {display:inline-block; padding: 1px 8px; border-radius: 999px; background:#eef1f5;
-      color:#334; font-size: .74rem; margin-right: 6px; vertical-align: middle;}
-.meta {color:#666; font-size:.82rem; margin: 2px 0 8px 0;}
-.row {margin: 3px 0; font-size: .93rem;}
-.row b {color:#333;}
-.caution {background:#FFF8E1; border:1px solid #F2D27A; border-radius:8px; padding:6px 10px;
-          margin-top:8px; font-size:.86rem; color:#5c4500;}
-.prob {display:flex; height:16px; border-radius:6px; overflow:hidden; margin:6px 0 2px 0;
-       font-size:.7rem; color:#fff; font-weight:600;}
+.block-container {padding-top: 2.6rem; max-width: 1080px;}
+.hdr {display:flex; align-items:center; gap:18px; margin-bottom: 6px;}
+.hdr img {height: 112px; width:auto;}
+.hdr h1 {font-size: 2rem !important; line-height:1.15 !important; margin:0; padding:0 !important;}
+.hdr p {margin: 4px 0 0 0; color:#4A5563;}
+@media (max-width: 640px) { .hdr {gap:10px;} .hdr img {height: 58px;} .hdr h1 {font-size: 1.3rem !important;} .hdr p {font-size: .9rem; line-height:1.35;} }
+.stButton button, .stDownloadButton button {min-height: 44px;}
+.verdict {border-radius: 14px; padding: 16px 20px; margin: 8px 0 14px 0; border: 2px solid;}
+.verdict .t {font-size: 1.3rem; font-weight: 700; margin-bottom: 4px;}
+.verdict .d {font-size: 1.02rem;}
+.verdict .c {font-size: .92rem; margin-top: 8px; color:#3D4652;}
+.card {border-radius: 12px; padding: 14px 18px 12px 18px; margin: 0 0 4px 0;
+       border: 1px solid #DDE3EA; border-left-width: 7px; background: #fff;}
+.card h4 {margin: 0 0 6px 0; font-size: 1.15rem; padding: 0;}
+.badge {display:inline-block; padding: 3px 12px; border-radius: 999px; color: #fff;
+        font-size: .85rem; font-weight: 600; margin: 0 6px 4px 0;}
+.tag {display:inline-block; padding: 2px 10px; border-radius: 999px; background:#EEF1F5;
+      color:#2B3440; font-size: .85rem; margin: 0 6px 4px 0; border:1px solid #D5DCE5;}
+.row {margin: 6px 0 0 0;}
+.row b {color:#1F2933;}
+.warn {background:#FFF6DD; border:1px solid #EBCB72; border-radius:8px; padding:6px 10px;
+       margin-top:8px; font-size:.93rem; color:#5C4500;}
+.prob {display:flex; height:20px; border-radius:6px; overflow:hidden; margin:6px 0 2px 0;
+       font-size:.78rem; color:#fff; font-weight:600;}
 .prob div {display:flex; align-items:center; justify-content:center; white-space:nowrap;}
-.stat {border-radius:10px; padding:10px 12px; text-align:center;}
-.stat .n {font-size:1.7rem; font-weight:700; line-height:1.1;}
-.stat .l {font-size:.8rem; color:#444;}
-.entry {padding:6px 0; border-bottom:1px solid #f0f0f0; font-size:.93rem;}
-.small {font-size:.8rem; color:#777;}
+.chips {line-height: 2.1;}
+.chip {display:inline-block; padding: 2px 10px; border-radius: 999px; margin: 0 6px 0 0;
+       font-size: .92rem; border:1px solid #D5DCE5; background:#F7F9FB;}
+.chip.bad {background:#FDF1F2; border-color:#E7B3B8;}
+.chip.mid {background:#FFF7E6; border-color:#EBCB72;}
+.muted {color:#4A5563; font-size:.92rem;}
+.foot {margin-top: 28px; padding-top: 10px; border-top: 1px solid #E3E8EE; color:#3D4652;
+       font-size: .95rem;}
 </style>
 """, unsafe_allow_html=True)
 
@@ -73,247 +127,353 @@ def get_checker() -> Checker:
 
 
 checker = get_checker()
-E = html.escape
 
-# ------------------------------------------------------------------ Šoninė juosta
+
+def lt_name(sub: str) -> str:
+    """Tik lietuviškas pavadinimas (jei yra), be angliško."""
+    return K.LT_NAMES.get(sub, sub)
+
+
+@st.cache_data(show_spinner=False)
+def option_map() -> dict[str, list[str]]:
+    """Sąrašo pasirinkimai: medžiagos (LT pirma) ir prekiniai pavadinimai -> medžiagos."""
+    m = {display_name(s): [s] for s in checker.all_names}
+    for brand, subs in K.BRANDS.items():
+        label = f"{brand} – " + ", ".join(lt_name(s) for s in subs)
+        m.setdefault(label, list(subs))
+    return dict(sorted(m.items(), key=lambda kv: kv[0].lower()))
+
+
+@st.cache_data(show_spinner=False, max_entries=500)
+def explain(a: str, b: str):
+    return checker.ai_explain(a, b)
+
+
+def plural(n: int, one: str, few: str, many: str) -> str:
+    """Lietuviškas daugiskaitos linksnis: 1 sąveika, 2 sąveikos, 10 sąveikų."""
+    if n % 10 == 1 and n % 100 != 11:
+        return one
+    if 2 <= n % 10 <= 9 and not 12 <= n % 100 <= 19:
+        return few
+    return many
+
+
+try:
+    with open(os.path.join(ROOT, "data", "sources.json"), encoding="utf-8") as f:
+        SRC = json.load(f)
+except (OSError, ValueError):
+    SRC = None
+
+# ------------------------------------------------------------------ Būsena ir veiksmai
+ss = st.session_state
+ss.setdefault("items", [])
+ss.setdefault("overrides", {})
+for k in ("show_minor", "show_nodata", "show_ai"):
+    ss.setdefault(k, True)
+
+
+def _clear():
+    ss["items"] = []
+    ss.overrides = {}
+
+
+def _load_example():
+    name = ss.get("example")
+    if name:
+        ss["items"] = list(EXAMPLES[name])
+        ss.overrides = {}
+    ss["example"] = None
+
+
+def _add_pasted():
+    new = [x for x in split_input(ss.get("paste", "")) if x and x not in ss["items"]]
+    ss["items"] = ss["items"] + new
+    ss["paste"] = ""
+
+
+def _set_override(query: str, key: str):
+    choice = ss.get(key)
+    if choice and not choice.startswith("— pasirinkite"):
+        ss.overrides[query] = choice
+
+
+# ------------------------------------------------------------------ Šoninė juosta (antraeilė)
 with st.sidebar:
-    st.markdown("### ⚙️ Rodymo nustatymai")
-    show_minor = st.checkbox("Rodyti mažos rizikos sąveikas", value=True)
-    show_nodata = st.checkbox("Rodyti poras, kurių duomenų nėra", value=True)
-    show_ai = st.checkbox("Rodyti AI prognozės paaiškinimą", value=True)
+    st.markdown("### 🚑 Skubi pagalba")
+    st.markdown("Pasireiškus sunkiems simptomams – **112**\n\n"
+                "Apsinuodijimų informacijos biuras: **+370 5 236 2052**")
     st.divider()
-    st.markdown("### 🎨 Žymėjimas")
-    st.markdown(
-        f"{ICON['Major']} **Didelė rizika** – derinio dažniausiai reikia vengti\n\n"
-        f"{ICON['Moderate']} **Vidutinė** – gali reikėti stebėti ar keisti dozę\n\n"
-        f"{ICON['Minor']} **Maža** – kliniškai mažai reikšminga\n\n"
-        f"{ICON['Unknown']} **Sunkumas nenustatytas** – sąveika žinoma, bet jos sunkumo nustatyti nepavyko\n\n"
-        f"{ICON[None]} **Nėra duomenų** – tai NEREIŠKIA, kad derinys saugus")
-    st.divider()
-    try:
-        with open(os.path.join(ROOT, "data", "sources.json"), encoding="utf-8") as f:
-            SRC = json.load(f)
-        st.caption(f"📦 Duomenys: DDInter v1, atsisiųsta {SRC['ddinter']['retrieved_at']} · "
-                   f"žinių bazė atnaujinta {SRC['knowledge_base']['updated_at']} · "
-                   f"modelis apmokytas {SRC['model'].get('trained_at', '–')}")
-    except (OSError, KeyError, ValueError):
-        SRC = None
-    st.caption("🚑 Pasireiškus sunkiems simptomams – skambinkite **112**.\n\n"
-               "☎️ Apsinuodijimų informacija (VVKT): **+370 5 236 2052**")
+    st.markdown("### 📦 Duomenys")
+    if SRC:
+        st.caption(f"DDInter v1, atsisiųsta {SRC['ddinter']['retrieved_at']}\n\n"
+                   f"Žinių bazė atnaujinta {SRC['knowledge_base']['updated_at']}\n\n"
+                   f"AI modelis apmokytas {SRC['model'].get('trained_at', '–')}")
+    st.caption("Daugiau – skirtukuose „AI modelis“ ir „Apie ir ribotumai“.")
 
 # ------------------------------------------------------------------ Antraštė
-h_img, h_txt = st.columns([1, 11], vertical_alignment="center")
-with h_img:
-    if os.path.exists(MASCOT):
-        st.image(MASCOT, width=78)
-with h_txt:
-    st.markdown("## Vaistų ir papildų sąveikų tikrintuvas")
-st.info("**Informacinis mokomasis įrankis.** Jis nepakeičia gydytojo ar vaistininko konsultacijos. "
-        "Nekeiskite ir nenutraukite paskirto gydymo vien remdamiesi šiais rezultatais.", icon="ℹ️")
+img_tag = ""
+if os.path.exists(HEADER_IMG):
+    with open(HEADER_IMG, "rb") as f:
+        img_tag = f"<img src='data:image/png;base64,{base64.b64encode(f.read()).decode()}' alt=''>"
+st.markdown(f"<div class='hdr'>{img_tag}<div><h1>Vaistų ir papildų sąveikų tikrintuvas</h1>"
+            "<p>Įrašykite, ką vartojate – parodysime, kurie deriniai gali būti pavojingi.</p>"
+            "</div></div>", unsafe_allow_html=True)
 
 tab_check, tab_model, tab_about = st.tabs(["🔍 Tikrinimas", "📊 AI modelis", "📚 Apie ir ribotumai"])
 
-def _clear():
-    st.session_state.input_text = ""
-    st.session_state.overrides = {}
-    st.session_state.pop("ran", None)
+
+# ================================================================== REZULTATAI
+def verdict_html(found, groups, n_pairs) -> tuple[str, str, str, str]:
+    """Grąžina (lygis, antraštė, patarimas, skaičių eilutė)."""
+    cnt = {l: sum(r.level == l for r in found) for l in ("Major", "Moderate", "Minor", "Unknown")}
+    n = len(found)
+    if cnt["Major"] or any(g.level == "Major" for g in groups):
+        lvl, t = "Major", "Rasta pavojingų derinių"
+        d = "Prieš vartodami šiuos preparatus kartu, būtinai pasitarkite su gydytoju ar vaistininku."
+    elif cnt["Moderate"]:
+        lvl, t = "Moderate", "Rasta derinių, kuriems reikia atidumo"
+        d = "Pasitarkite su vaistininku – gali reikėti stebėti savijautą, keisti dozę ar vartojimo laiką."
+    elif cnt["Unknown"]:
+        lvl, t = "Unknown", "Rasta sąveikų, kurių sunkumas nežinomas"
+        d = "Pasitarkite su vaistininku, ar šiuos preparatus saugu vartoti kartu."
+    elif cnt["Minor"]:
+        lvl, t = "Minor", "Rasta tik mažai reikšmingų sąveikų"
+        d = "Paprastai papildomų veiksmų nereikia. Jei atsiranda neįprastų simptomų – pasitarkite."
+    else:
+        lvl, t = None, "Reikšmingų sąveikų nerasta"
+        d = ("Tai nereiškia, kad derinys tikrai saugus – duomenys gali būti neišsamūs, ypač "
+             "papildams. Jei abejojate, pasitarkite su vaistininku.")
+    # Kilmininkas („2 didelės rizikos“) tinka su bet kuriuo skaičiumi
+    parts = [f"{ICON[l]} {cnt[l]} {lab}" for l, lab in
+             (("Major", "didelės rizikos"), ("Moderate", "vidutinės rizikos"),
+              ("Minor", "mažos rizikos"), ("Unknown", "nenustatyto sunkumo")) if cnt[l]]
+    c = (f"Patikrinta {n_pairs} {plural(n_pairs, 'pora', 'poros', 'porų')}, rasta {n} "
+         f"{plural(n, 'sąveika', 'sąveikos', 'sąveikų')}" + (": " + " · ".join(parts) if parts else "."))
+    return lvl, t, d, c
 
 
-def _load_example(txt: str):
-    st.session_state.input_text = txt
-    st.session_state.overrides = {}
-    st.session_state.ran = True
-
-
-def render_results(picked):
-    """Atpažinimas, santrauka, sąveikų kortelės ir atsisiuntimas."""
-    entries = checker.resolve(st.session_state.input_text, st.session_state.overrides, picked)
-
-    # ---------------- Atpažinimas
-    st.markdown("#### 2. Kaip atpažinti įvesti preparatai")
-    status_icon = {"exact": "✅", "approx": "🟡", "confirmed": "☑️", "suggest": "❓",
-                   "skipped": "⏭️", "not_in_db": "⛔", "unknown": "❌"}
-    for i, e in enumerate(entries):
-        r = e.res
-        subs = " + ".join(display_name(s) for s in r.substances) if r.substances else ""
-        if r.status in ("exact", "approx", "confirmed"):
-            body = f"<b>{E(e.query)}</b> → {E(subs)}"
-        elif r.status == "not_in_db":
-            body = f"<b>{E(e.query)}</b> → {E(r.label)}"
+def card_parts(r):
+    """Kortelės tekstai paprasta kalba: kas gali nutikti, ką daryti, svarbūs įspėjimai."""
+    effects = [h["effect"] for h in r.rules]
+    advice = [h["advice"] for h in r.rules]
+    if r.extra:
+        effects.insert(0, r.extra["effect"])
+        if r.extra.get("advice"):
+            advice.insert(0, r.extra["advice"])
+    generic = not advice
+    effect = " ".join(dict.fromkeys(effects)) or GENERIC_EFFECT.get(r.level, "")
+    adv = " ".join(dict.fromkeys(advice)) or GENERIC_ADVICE.get(r.level, "")
+    notes, warns = [], []
+    for c in r.cautions:
+        key = next((k for k in GENERIC_NOTES if c.startswith(k)), None)
+        if key:
+            notes.append(GENERIC_NOTES[key])
         else:
-            body = f"<b>{E(e.query)}</b>"
-        dose = (f"<div class='small'>💊 Įvesta dozė: {E(e.dose)} – rodoma informacijai, į sąveikų "
-                f"vertinimą neįtraukiama.</div>") if e.dose else ""
-        note = f"<div class='small'>⚠️ {E(r.note)}</div>" if r.note else ""
-        st.markdown(f"<div class='entry'>{status_icon[r.status]} {body}{dose}{note}</div>",
-                    unsafe_allow_html=True)
-        # Neaiškūs ir apytiksliai atitikmenys – vartotojas gali patvirtinti, pakeisti ar praleisti.
-        # Pastaba: pasirinkimas saugomas pagal įrašo tekstą, todėl du vienodi įrašai keičiasi kartu.
-        current = st.session_state.overrides.get(e.query)
-        if r.status == "suggest":
-            opts = ["— pasirinkite —"] + [s for s, _ in r.suggestions] + [SKIP]
-            choice = st.selectbox(f"Ar turėjote omenyje? („{e.query}“)", opts, key=f"sug_{i}")
-            if choice != opts[0] and choice != current:
-                st.session_state.overrides[e.query] = choice
-                st.rerun()
-        elif r.status in ("approx", "confirmed", "skipped") and r.suggestions:
-            labels = list(dict.fromkeys([s for s, _ in r.suggestions]))
-            opts = labels + [SKIP]
-            selected = current if current in opts else (r.label if r.label in opts else opts[0])
-            choice = st.selectbox(f"Patvirtinkite atitikmenį („{e.query}“)", opts,
-                                  index=opts.index(selected), key=f"conf_{i}")
-            if choice != selected:
-                st.session_state.overrides[e.query] = choice
-                st.rerun()
+            warns.append(c)
+    return effect, adv, generic, warns, notes
+
+
+def render_results():
+    preset = option_map()
+    entries = checker.resolve_items(ss["items"], ss.overrides, preset)
+
+    # ---------------- Atpažinimas: glaustai + tik tai, ką reikia patikslinti
+    need_fix = [e for e in entries if e.res.status in ("suggest", "approx", "unknown", "not_in_db")]
+    ok = [e for e in entries if e.res.status in ("exact", "approx", "confirmed")]
+    unchecked = [e for e in entries if e.res.status in ("suggest", "unknown", "not_in_db", "skipped")]
+
+    fixable = [e for e in need_fix if e.res.status in ("suggest", "approx") and e.res.suggestions]
+    if fixable:
+        with st.container(border=True):
+            st.markdown("**Patikslinkite, ką turėjote omenyje**")
+            for i, e in enumerate(dict((e.query, e) for e in fixable).values()):
+                labels = list(dict.fromkeys(s for s, _ in e.res.suggestions))
+                if e.res.status == "suggest":
+                    opts = ["— pasirinkite —"] + labels + [SKIP]
+                    idx = 0
+                else:
+                    opts = labels + [SKIP]
+                    idx = opts.index(e.res.label) if e.res.label in opts else 0
+                st.selectbox(f"„{e.query}“ – ar tai:", opts, index=idx, key=f"fix_{i}_{e.query}",
+                             format_func=lambda s: display_name(s) if s in checker.all_names else s,
+                             on_change=_set_override, args=(e.query, f"fix_{i}_{e.query}"))
+    hard = [e for e in entries if e.res.status in ("unknown", "not_in_db")]
+    if hard:
+        msgs = []
+        for e in hard:
+            if e.res.status == "not_in_db":
+                msgs.append(f"**{e.query}** – {e.res.label}: šios medžiagos duomenų bazėje nėra")
+            else:
+                msgs.append(f"**{e.query}** – neatpažinta")
+        st.warning("Nepatikrinta: " + "; ".join(msgs) + ". Jei tai papildas, įrašykite sudėtį "
+                   "skliaustuose, pvz., *Aterolip (raudonųjų mielių ryžiai, berberinas)*.", icon="⚠️")
+
+    with st.expander(f"Kaip atpažinti preparatai ({len(ok)} iš {len(entries)})"):
+        icon = {"exact": "✅", "approx": "🟡", "confirmed": "☑️", "suggest": "❓",
+                "skipped": "⏭️", "not_in_db": "⛔", "unknown": "❌"}
+        for e in entries:
+            subs = " + ".join(display_name(s) for s in e.res.substances) or "—"
+            dose = f" · dozė {E(e.dose)} (į vertinimą neįtraukiama)" if e.dose else ""
+            st.markdown(f"{icon[e.res.status]} **{E(e.query)}** → {E(subs)}"
+                        f"<span class='muted'>{dose}</span>", unsafe_allow_html=True)
+        st.caption("✅ atpažinta tiksliai · 🟡 apytiksliai (patikrinkite) · ☑️ patvirtinta jūsų · "
+                   "⏭️ praleista · ⛔ nėra duomenų bazėje · ❌ neatpažinta")
 
     n_subs = len({s for e in entries for s in e.substances})
-    problems = [e for e in entries if e.res.status in ("unknown", "suggest", "not_in_db", "skipped")]
-    if problems:
-        st.warning(f"**{len(problems)}** įraš. nepatikrinta (neatpažinti, praleisti arba nėra "
-                   "duomenų bazėje). Jų sąveikos į rezultatus **neįtrauktos** – rezultatai "
-                   "gali būti neišsamūs.", icon="⚠️")
     if n_subs < 2:
-        st.info("Sąveikoms patikrinti reikia bent dviejų atpažintų medžiagų.")
+        st.info("Sąveikoms patikrinti reikia bent dviejų atpažintų preparatų.")
         return
 
     results, groups = checker.check(entries)
     found = [r for r in results if r.level]
     nodata = [r for r in results if not r.level]
 
-    # ---------------- Santrauka
-    st.markdown("#### 3. Rezultatų santrauka")
-    cnt = {l: sum(r.level == l for r in found) for l in ("Major", "Moderate", "Minor", "Unknown")}
-    stat_items = [("Major", "Didelė rizika"), ("Moderate", "Vidutinė"), ("Minor", "Maža")]
-    if cnt["Unknown"]:
-        stat_items.append(("Unknown", "Sunkumas nenustatytas"))
-    stat_items.append((None, "Nėra duomenų"))
-    cols = st.columns(len(stat_items))
-    for col, (lvl, lab) in zip(cols, stat_items):
-        n = cnt[lvl] if lvl else len(nodata)
-        col.markdown(f"<div class='stat' style='background:{BG[lvl]}'>"
-                     f"<div class='n' style='color:{COL[lvl]}'>{n}</div>"
-                     f"<div class='l'>{ICON[lvl]} {lab}</div></div>", unsafe_allow_html=True)
-    n_ai = sum(r.source == "DDInter + AI" for r in found)
-    n_rule = sum(r.source == "Taisyklės" for r in found)
-    st.caption(f"Patikrinta porų: {len(results)} · iš jų sunkumą prognozavo AI: {n_ai} · "
-               f"tik taisyklėmis nustatytų: {n_rule}")
+    # ---------------- 1. Išvada pirmiausia
+    lvl, t, d, c = verdict_html(found, groups, len(results))
+    st.markdown(f"<div class='verdict' role='status' style='border-color:{COL[lvl]};"
+                f"background:{BG[lvl]}'><div class='t' style='color:{COL[lvl]}'>{ICON[lvl]} {t}</div>"
+                f"<div class='d'>{d}</div><div class='c'>{c}</div></div>", unsafe_allow_html=True)
+    if unchecked:
+        st.caption(f"⚠️ {len(unchecked)} {plural(len(unchecked), 'įrašas', 'įrašai', 'įrašų')} "
+                   "nepatikrinta – rezultatai gali būti neišsamūs.")
 
     for g in groups:
         st.error(f"**{g.title}** ({LEVEL_LT[g.level].lower()}): {g.text}\n\n**Ką daryti:** {g.advice}",
                  icon="🚨")
 
-    # ---------------- Kortelės
-    st.markdown("#### 4. Rastos sąveikos")
-    shown = [r for r in found if show_minor or r.level != "Minor"]
-    if not shown:
-        st.success("Duomenų bazėje reikšmingų sąveikų tarp atpažintų medžiagų nerasta. "
-                   "Tai nereiškia, kad derinys tikrai saugus – pasitarkite su vaistininku.")
-    for r in shown:
-        lvl = r.level
-        rows = []
-        for h in r.rules:
-            rows.append(f"<div class='row'><b>Galimas poveikis:</b> {E(h['effect'])}</div>"
-                        f"<div class='row'><b>Galimas mechanizmas (pagal vaistų grupes):</b> {E(h['mechanism'])}</div>"
-                        f"<div class='row'><b>Ką daryti:</b> {E(h['advice'])}</div>")
-        if r.extra:
-            rows.insert(0, f"<div class='row'><b>Galimas poveikis:</b> {E(r.extra['effect'])}</div>"
-                           f"<div class='row'><b>Mechanizmas (literatūra):</b> {E(r.extra['mechanism'])}</div>"
-                           f"<div class='row small'>Šaltinis: {E(r.extra['source'])}</div>")
-        if r.ai_probs:
-            p = r.ai_probs
-            segs = "".join(
-                f"<div style='width:{p[l] * 100:.1f}%;background:{COL[l]}'>"
-                f"{(LEVEL_LT[l].split()[0] + ' ' + f'{p[l]:.0%}') if p[l] > 0.12 else ''}</div>"
-                for l in ("Minor", "Moderate", "Major"))
-            rows.append(f"<div class='row'><b>🤖 AI prognozė (sunkumo tikimybės):</b> "
-                        f"<span class='small'>statistinis įvertis, ne medicininė tikimybė</span></div>"
-                        f"<div class='prob'>{segs}</div>")
-        cautions = "".join(f"<div>⚠️ {E(c)}</div>" for c in r.cautions)
-        caution_html = f"<div class='caution'>{cautions}</div>" if cautions else ""
+    # ---------------- Antraštė + nustatymai
+    h1, h2, h3 = st.columns([5, 2, 2], vertical_alignment="center")
+    h1.markdown("#### Rastos sąveikos")
+    with h2.popover("⚙️ Rodymas", width="stretch"):
+        st.toggle("Rodyti mažos rizikos sąveikas", key="show_minor")
+        st.toggle("Rodyti poras be duomenų", key="show_nodata")
+        st.toggle("Leisti rodyti AI paaiškinimą", key="show_ai")
+    with h3.popover("ℹ️ Spalvos", width="stretch"):
         st.markdown(
-            f"<div class='card' style='border-left-color:{COL[lvl]}'>"
-            f"<h4>{ICON[lvl]} {E(display_name(r.a))} + {E(display_name(r.b))}</h4>"
-            f"<span class='badge' style='background:{COL[lvl]}'>{LEVEL_LT[lvl]}"
-        f"{' · AI prognozė' if r.source == 'DDInter + AI' else ''}"
-        f"{' · galima' if r.source == 'Taisyklės' else ''}</span>"
-            f"<span class='src' title='{E(SRC_HELP[r.source])}'>Šaltinis: {E(r.source)}</span>"
-            f"<div class='meta'>Iš įrašų: „{E(r.from_a)}“ ir „{E(r.from_b)}“</div>"
-            + "".join(rows) + caution_html + "</div>", unsafe_allow_html=True)
-        if show_ai and r.ai_explain:
-            with st.expander("🤖 Kodėl modelis taip prognozavo? (AI paaiškinimas, ne farmakologinis mechanizmas)"):
-                df = pd.DataFrame(r.ai_explain, columns=["Požymis", "Indėlis"])
-                st.caption("SHAP rodo, kurie duomenų požymiai labiausiai lėmė modelio prognozę: "
-                           "teigiamas indėlis didina prognozuotos klasės tikimybę, neigiamas – mažina. "
-                           "Tai paaiškina modelio „sprendimą“, bet NĖRA moksliškai patvirtintas "
-                           "sąveikos mechanizmas.")
-                st.bar_chart(df.set_index("Požymis"), horizontal=True, height=220)
+            f"{ICON['Major']} **Didelė rizika** – derinio dažniausiai reikia vengti\n\n"
+            f"{ICON['Moderate']} **Vidutinė** – gali reikėti stebėti ar keisti dozę\n\n"
+            f"{ICON['Minor']} **Maža** – kliniškai mažai reikšminga\n\n"
+            f"{ICON['Unknown']} **Sunkumas nenustatytas** – sąveika žinoma, sunkumas ne\n\n"
+            f"{ICON[None]} **Nėra duomenų** – NEREIŠKIA, kad derinys saugus")
 
-    if show_nodata and nodata:
-        with st.expander(f"⚪ Poros, apie kurias duomenų nėra ({len(nodata)})"):
-            st.caption("Duomenų bazėje šių porų nėra ir jos nepateko į jokią rizikos taisyklę. "
-                       "Tai dažniausiai reiškia, kad reikšminga sąveika nežinoma, bet "
-                       "**negarantuoja saugumo** – ypač papildams ir retiems vaistams.")
+    shown = [r for r in found if ss.show_minor or r.level != "Minor"]
+    if not shown:
+        st.markdown("<span class='muted'>Rodytinų sąveikų nėra.</span>", unsafe_allow_html=True)
+    all_notes: list[str] = []
+    report_cards = []
+    for idx, r in enumerate(shown):
+        lv = r.level
+        effect, adv, generic, warns, notes = card_parts(r)
+        all_notes += notes
+        report_cards.append({"title": f"{lt_name(r.a)} + {lt_name(r.b)}", "level": lv,
+                             "source": SRC_TAG[r.source], "effect": effect, "advice": adv})
+        warn_html = "".join(f"<div class='warn'>⚠️ {E(w)}</div>" for w in warns)
+        st.markdown(
+            f"<div class='card' style='border-left-color:{COL[lv]}'>"
+            f"<h4>{ICON[lv]} {E(lt_name(r.a))} + {E(lt_name(r.b))}</h4>"
+            f"<span class='badge' style='background:{COL[lv]}'>{LEVEL_LT[lv]}</span>"
+            f"<span class='tag' title='{E(SRC_HELP.get(r.source, ''))}'>{SRC_TAG[r.source]}</span>"
+            f"<div class='row'><b>Kas gali nutikti:</b> {E(effect)}</div>"
+            f"<div class='row'><b>Ką daryti:</b> {E(adv)}"
+            f"{' <span class=muted>(bendra rekomendacija)</span>' if generic else ''}</div>"
+            f"{warn_html}</div>", unsafe_allow_html=True)
+        with st.expander("Daugiau informacijos"):
+            st.markdown(f"**Medžiagos:** {display_name(r.a)} + {display_name(r.b)}  \n"
+                        f"**Iš įrašų:** „{r.from_a}“ ir „{r.from_b}“  \n"
+                        f"**Šaltinis:** {SRC_HELP.get(r.source, r.source)}")
+            for h in r.rules:
+                st.markdown(f"**Galimas mechanizmas (pagal vaistų grupes):** {h['mechanism']}"
+                            + (f"  \n**Šaltinis:** {h['source']}" if h.get("source") else ""))
+            if r.extra:
+                st.markdown(f"**Mechanizmas (literatūra):** {r.extra['mechanism']}  \n"
+                            f"**Literatūra:** {r.extra['source']}")
+            if r.ai_probs:
+                p = r.ai_probs
+                segs = "".join(
+                    f"<div style='width:{p[l] * 100:.1f}%;background:{COL[l]}'>"
+                    f"{(LEVEL_LT[l].split()[0] + ' ' + f'{p[l]:.0%}') if p[l] > 0.12 else ''}</div>"
+                    for l in ("Minor", "Moderate", "Major"))
+                st.markdown(f"**🤖 AI sunkumo įvertis** <span class='muted'>(statistinis įvertis, "
+                            f"ne medicininė tikimybė)</span><div class='prob'>{segs}</div>",
+                            unsafe_allow_html=True)
+                if ss.show_ai and st.toggle("Kodėl modelis taip prognozavo?", key=f"shap_{idx}_{r.a}_{r.b}"):
+                    df = pd.DataFrame(explain(r.a, r.b), columns=["Požymis", "Indėlis"])
+                    st.caption("SHAP rodo, kurie duomenų požymiai labiausiai lėmė prognozę. Tai "
+                               "paaiškina modelio „sprendimą“, bet NĖRA farmakologinis mechanizmas.")
+                    st.bar_chart(df.set_index("Požymis"), horizontal=True, height=220)
+
+    if ss.show_nodata and nodata:
+        with st.expander(f"{ICON[None]} Poros, apie kurias duomenų nėra ({len(nodata)})"):
+            st.caption("Šių porų duomenų bazėje nėra ir jos nepateko į rizikos taisykles. Dažniausiai "
+                       "tai reiškia, kad reikšminga sąveika nežinoma, bet **negarantuoja saugumo**.")
             for r in nodata:
-                extra = f" <span class='small'>– {E(r.cautions[0])}</span>" if r.cautions else ""
-                st.markdown(f"<div class='entry'>⚪ {E(display_name(r.a))} + "
-                            f"{E(display_name(r.b))}{extra}</div>", unsafe_allow_html=True)
+                extra = f" – {r.cautions[0]}" if r.cautions else ""
+                st.markdown(f"{ICON[None]} {lt_name(r.a)} + {lt_name(r.b)}"
+                            f"<span class='muted'>{E(extra)}</span>", unsafe_allow_html=True)
 
-    # ---------------- Atsisiuntimas
+    notes = list(dict.fromkeys(all_notes))
+    if notes:
+        st.markdown("<div class='muted'><b>Pastabos.</b> " + " ".join(E(n) for n in notes) + "</div>",
+                    unsafe_allow_html=True)
+
+    # ---------------- Ataskaita vaistininkui ir CSV
+    rep_html = build_report(
+        [{"query": e.query, "recognized": " + ".join(display_name(s) for s in e.res.substances)
+          or ("nėra duomenų bazėje" if e.res.status == "not_in_db" else "neatpažinta")}
+         for e in entries],
+        (t, d), [{"title": g.title, "text": g.text, "advice": g.advice} for g in groups],
+        report_cards, notes, [e.query for e in unchecked])
     rep = pd.DataFrame([{
         "Medžiaga A": display_name(r.a), "Medžiaga B": display_name(r.b),
-        "Sunkumas": LEVEL_LT.get(r.level, "Nėra duomenų"), "Šaltinis": r.source,
-        "Galimas poveikis": " | ".join(h["effect"] for h in r.rules) or
-        (r.extra["effect"] if r.extra else ""),
+        "Sunkumas": LEVEL_LT.get(r.level, "Nėra duomenų"), "Šaltinis": SRC_TAG[r.source],
+        "Kas gali nutikti": card_parts(r)[0] if r.level else "",
+        "Ką daryti": card_parts(r)[1] if r.level else "",
         "Įspėjimai": " | ".join(r.cautions),
         "AI tikimybės": json.dumps({k: round(v, 3) for k, v in r.ai_probs.items()})
         if r.ai_probs else "",
     } for r in results])
     buf = io.StringIO()
     rep.to_csv(buf, index=False)
-    st.download_button("⬇️ Atsisiųsti rezultatus (CSV)", buf.getvalue().encode("utf-8-sig"),
-                       "saveiku_ataskaita.csv", "text/csv")
+    st.write("")
+    d1, d2, _ = st.columns([3, 2, 3])
+    d1.download_button("🖨️ Ataskaita vaistininkui", rep_html.encode("utf-8"),
+                       "saveiku_ataskaita.html", "text/html", type="primary", width="stretch",
+                       help="Atsisiųskite, atidarykite ir atspausdinkite arba parodykite telefone.")
+    d2.download_button("⬇️ CSV lentelė", buf.getvalue().encode("utf-8-sig"),
+                       "saveiku_ataskaita.csv", "text/csv", width="stretch")
 
 
 # ================================================================== TIKRINIMAS
 with tab_check:
-    if "input_text" not in st.session_state:
-        st.session_state.input_text = ""
-    if "overrides" not in st.session_state:
-        st.session_state.overrides = {}
+    opts = list(option_map())
+    st.multiselect(
+        "Ką vartojate? Įrašykite vaistą, papildą ar prekinį pavadinimą ir spauskite Enter",
+        options=opts, key="items", accept_new_options=True, select_all=False,
+        placeholder="pvz., Nurofen, varfarinas, žuvų taukai…",
+        help="Tinka lietuviški, angliški ir prekiniai pavadinimai, dozės nebūtinos. Jei programa "
+             "preparato nežino, įrašykite sudėtį skliaustuose: Pavadinimas (magnis, vitaminas B6).")
+    if ss["items"]:
+        st.button("Išvalyti sąrašą", type="tertiary", on_click=_clear, icon=":material/close:")
+    else:
+        st.pills("Arba išbandykite pavyzdį:", list(EXAMPLES), key="example", on_change=_load_example)
+    with st.expander("📋 Įklijuoti visą sąrašą iš karto"):
+        st.text_area("Kiekvienas preparatas – naujoje eilutėje arba atskirtas kableliu",
+                     key="paste", height=110, placeholder="Nurofen 400 mg\nVarfarinas\nŽuvų taukai")
+        st.button("Pridėti į sąrašą", on_click=_add_pasted)
 
-    c1, c2 = st.columns([3, 2], gap="large")
-    with c1:
-        st.markdown("#### 1. Įveskite vaistus ir papildus")
-        st.text_area(
-            "Kiekvieną preparatą rašykite naujoje eilutėje (arba atskirkite kableliais). "
-            "Tinka lietuviški, angliški ir prekiniai pavadinimai, dozės nebūtinos. "
-            "Jei preparato programa nežino, nurodykite sudėtį skliaustuose: "
-            "Pavadinimas (magnis, vitaminas B6).",
-            key="input_text", height=170,
-            placeholder="pvz.:\nNurofen 400 mg\nVarfarinas\nŽuvų taukai\nJonažolė")
-        picked = st.multiselect(
-            "…arba pasirinkite iš sąrašo (galima ieškoti rašant)",
-            options=sorted(checker.all_names, key=lambda s: display_name(s).lower()),
-            format_func=display_name, placeholder="Pradėkite rašyti pavadinimą…")
-        b1, b2 = st.columns([1, 1])
-        run = b1.button("🔍 Tikrinti sąveikas", type="primary", width="stretch")
-        b2.button("🗑️ Išvalyti", width="stretch", on_click=_clear)
-    with c2:
-        st.markdown("#### Greiti pavyzdžiai")
-        for name, txt in EXAMPLES.items():
-            st.button(name, width="stretch", key=f"ex_{name}", on_click=_load_example, args=(txt,))
-        st.caption("Patarimas: įrašykite ir papildus (vitaminus, mineralus, žolelių preparatus), "
-                   "alkoholį, greipfrutų sultis – jie taip pat gali sąveikauti.")
-        st.caption("Nežinomą papildą galite aprašyti sudėtimi nuo pakuotės, pvz.: "
-                   "„Aterolip (raudonųjų mielių ryžiai, berberinas)“.")
+    if not ss["items"]:
+        st.markdown("<div class='muted'>💡 Įrašykite ir papildus (vitaminus, mineralus, žolelių "
+                    "preparatus), alkoholį, greipfrutų sultis – jie taip pat gali sąveikauti.</div>", unsafe_allow_html=True)
+    elif len(ss["items"]) == 1:
+        st.info("Įrašykite dar bent vieną preparatą – sąveikos tikrinamos automatiškai.")
+        render_results()
+    else:
+        render_results()
 
-    if run:
-        st.session_state.ran = True
-
-    if st.session_state.get("ran") and (st.session_state.input_text.strip() or picked):
-        render_results(picked)
-    elif st.session_state.get("ran"):
-        st.info("Įveskite bent du preparatus.")
+    st.markdown("<div class='foot'>ℹ️ <b>Informacinis mokomasis įrankis</b> – nepakeičia gydytojo ar "
+                "vaistininko konsultacijos. Nekeiskite ir nenutraukite paskirto gydymo vien "
+                "remdamiesi šiais rezultatais.<br>🚑 Skubi pagalba: <b>112</b> · "
+                "Apsinuodijimų informacija: <b>+370 5 236 2052</b></div>", unsafe_allow_html=True)
 
 
 # ================================================================== MODELIS
@@ -330,7 +490,7 @@ with tab_model:
             f"DDInter turi **{ds['unknown']:_}** porų, kurių sąveika užfiksuota, bet **sunkumas "
             "nenurodytas**. AI modelis (LightGBM) pagal vaistų ATC grupes, farmakologines klases, "
             "taisykles ir vaistų sąveikų istoriją prognozuoja tokių porų sunkumą. Mokyta su "
-            f"**{ds['labeled']:_}** porų su žinomu sunkumu.".replace("_", "\u00a0"))
+            f"**{ds['labeled']:_}** porų su žinomu sunkumu.".replace("_", " "))
         best = m["experiment_random_split"][m["best_model"]]
         k1, k2, k3, k4 = st.columns(4)
         k1.metric("Tikslumas (accuracy)", f"{best['accuracy']:.1%}")

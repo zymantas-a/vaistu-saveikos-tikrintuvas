@@ -4,6 +4,11 @@ primaryColor = "#2F6FB0"
 backgroundColor = "#FFFFFF"
 secondaryBackgroundColor = "#F4F6F9"
 textColor = "#1F2933"
+baseFontSize = 17
 
 [browser]
 gatherUsageStats = false
+
+[client]
+toolbarMode = "viewer"
+showSidebarNavigation = false

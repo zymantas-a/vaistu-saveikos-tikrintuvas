@@ -101,3 +101,53 @@ def test_confirm_skip_and_dose(checker):
     lab = checker.matcher.resolve("varfrinas").label
     e = checker.resolve("varfrinas", {"varfrinas": lab})[0]
     assert e.res.status == "confirmed" and e.substances == ["Warfarin"]
+
+
+def test_resolve_items_preset_and_free_text(checker):
+    es = checker.resolve_items(["Nurofen – Ibuprofenas", "varfarinas"], {},
+                               {"Nurofen – Ibuprofenas": ["Ibuprofen"]})
+    assert es[0].res.status == "exact" and es[0].substances == ["Ibuprofen"]
+    assert "Warfarin" in es[1].substances
+
+
+def test_ai_batch_matches_single(checker):
+    pairs = [("Furosemide", "Potassium chloride"), ("Ibuprofen", "Lovastatin")]
+    batch = checker.ai_predict_batch(pairs)
+    for a, b in pairs:
+        single = checker.ai_predict_batch([(a, b)])[frozenset((a, b))][0]
+        got = batch[frozenset((a, b))][0]
+        assert all(abs(single[k] - got[k]) < 1e-9 for k in single)
+        assert abs(sum(got.values()) - 1) < 1e-6
+
+
+def _pair(checker, items, a, b):
+    res, _ = checker.check(checker.resolve_items(items))
+    return next(r for r in res if {r.a, r.b} == {a, b})
+
+
+def test_new_rules_give_descriptions(checker):
+    cases = [
+        (["Ramiprilis", "Ibuprofenas"], "Ramipril", "Ibuprofen", "nsaid_bp"),
+        (["Furozemidas", "Kalis"], "Furosemide", "Potassium chloride", "diuretic_potassium"),
+        (["Omeprazolas", "Geležis"], "Omeprazole", "Ferrous sulfate anhydrous", "acid_absorption"),
+        (["Kalcis", "Geležis"], "Calcium carbonate", "Ferrous sulfate anhydrous", "calcium_iron"),
+        (["Varfarinas", "Jonažolė"], "Warfarin", "St. John's Wort", "inducer_anticoag"),
+        (["Varfarinas", "Klaritromicinas"], "Warfarin", "Clarithromycin", "vka_potentiation"),
+        (["Klopidogrelis", "Omeprazolas"], "Clopidogrel", "Omeprazole", "clopidogrel_ppi"),
+    ]
+    for items, a, b, rid in cases:
+        r = _pair(checker, items, a, b)
+        assert rid in [h["id"] for h in r.rules], (items, [h["id"] for h in r.rules])
+        assert all(h.get("source") for h in r.rules if h["id"] == rid)
+
+
+def test_rules_never_lower_ddinter_level(checker):
+    # Varfarinas + jonažolė: DDInter – vidutinė, taisyklė griežtesnė -> rodomas DDInter lygis + įspėjimas
+    r = _pair(checker, ["Varfarinas", "Jonažolė"], "Warfarin", "St. John's Wort")
+    assert r.source == "DDInter" and r.level == "Moderate"
+    assert any("griežčiau" in c for c in r.cautions)
+
+
+def test_curated_overrides_ai(checker):
+    r = _pair(checker, ["Paracetamolis", "Tramadolis"], "Acetaminophen", "Tramadol")
+    assert r.source == "Literatūra" and r.level == "Minor"

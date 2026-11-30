@@ -200,6 +200,91 @@ RISK_CLASSES: dict[str, dict] = {
         "members": ["Nitroglycerin", "Isosorbide mononitrate", "Isosorbide dinitrate",
                     "Isosorbide", "Amyl Nitrite", "Nitroprusside"],
     },
+    # --- Papildyta 2026-11-30: klasės, kad dažniems deriniams būtų konkretus aprašymas ---
+    "potassium_wasting_diuretic": {
+        "lt": "kalį šalinantys diuretikai (kilpiniai ir tiazidiniai)",
+        "members": ["Furosemide", "Torasemide", "Bumetanide", "Etacrynic acid",
+                    "Hydrochlorothiazide", "Chlorthalidone", "Indapamide", "Metolazone",
+                    "Chlorothiazide", "Bendroflumethiazide"],
+    },
+    "potassium_sparing": {
+        "lt": "kalio papildai ir kalį tausojantys diuretikai",
+        "members": ["Potassium chloride", "Potassium citrate", "Potassium bicarbonate",
+                    "Potassium gluconate", "Potassium acetate", "Spironolactone",
+                    "Eplerenone", "Amiloride", "Triamterene"],
+    },
+    "potassium_supplement": {
+        "lt": "kalio papildai",
+        "members": ["Potassium chloride", "Potassium citrate", "Potassium bicarbonate",
+                    "Potassium gluconate", "Potassium acetate"],
+    },
+    "acid_suppressant": {
+        "lt": "skrandžio rūgštingumą mažinantys vaistai (PSI, H2 blokatoriai)",
+        "members": ["Omeprazole", "Esomeprazole", "Pantoprazole", "Lansoprazole",
+                    "Dexlansoprazole", "Rabeprazole", "Famotidine", "Ranitidine",
+                    "Cimetidine", "Nizatidine"],
+    },
+    "acid_dependent": {
+        "lt": "vaistai, kurių įsisavinimui reikia rūgščios skrandžio terpės",
+        "members": ["Iron", "Ferrous sulfate anhydrous", "Ferrous fumarate", "Ferrous gluconate",
+                    "Iron protein succinylate", "Levothyroxine", "Ketoconazole",
+                    "Itraconazole", "Atazanavir", "Rilpivirine"],
+    },
+    "calcium_salt": {
+        "lt": "kalcio preparatai",
+        "members": ["Calcium acetate", "Calcium carbonate", "Calcium citrate",
+                    "Calcium gluconate", "Calcium lactate", "Calcium Phosphate",
+                    "Calcium glubionate anhydrous", "Calcium glucoheptonate",
+                    "Calcium glycerophosphate"],
+    },
+    "iron_salt": {
+        "lt": "geležies preparatai",
+        "members": ["Iron", "Ferrous sulfate anhydrous", "Ferrous fumarate", "Ferrous gluconate",
+                    "Iron protein succinylate", "Tetraferric tricitrate decahydrate"],
+    },
+    "oral_anticoagulant": {
+        "lt": "geriamieji antikoaguliantai",
+        "members": ["Warfarin", "Acenocoumarol", "Dicoumarol", "Apixaban", "Rivaroxaban",
+                    "Edoxaban"],
+    },    "vka": {"lt": "vitamino K antagonistai (varfarinas)",
+            "members": ["Warfarin", "Acenocoumarol", "Dicoumarol"]},
+    "vka_potentiator": {
+        "lt": "varfarino poveikį stiprinantys vaistai",
+        "members": ["Amiodarone", "Dronedarone", "Clarithromycin", "Erythromycin",
+                    "Ciprofloxacin", "Levofloxacin", "Moxifloxacin", "Fluconazole",
+                    "Miconazole", "Metronidazole", "Sulfamethoxazole"],
+    },
+    "paracetamol": {"lt": "paracetamolis", "members": ["Acetaminophen"]},
+    "ethanol": {"lt": "alkoholis", "members": ["Ethanol"]},
+    "metformin": {"lt": "metforminas", "members": ["Metformin"]},
+    "clopidogrel": {"lt": "klopidogrelis", "members": ["Clopidogrel"]},
+    "cyp2c19_ppi": {"lt": "omeprazolas, esomeprazolas", "members": ["Omeprazole", "Esomeprazole"]},
+    "ace_inhibitor": {
+        "lt": "AKF inhibitoriai",
+        "members": ["Captopril", "Enalapril", "Lisinopril", "Ramipril", "Perindopril",
+                    "Quinapril", "Benazepril", "Fosinopril", "Moexipril", "Trandolapril"],
+    },
+    "allopurinol": {"lt": "alopurinolis", "members": ["Allopurinol"]},
+    "simva_lova": {"lt": "simvastatinas, lovastatinas", "members": ["Simvastatin", "Lovastatin"]},
+    "simva_limit": {
+        "lt": "vaistai, su kuriais ribojama simvastatino dozė",
+        "members": ["Amlodipine", "Amiodarone", "Dronedarone", "Ranolazine"],
+    },
+    "digoxin": {"lt": "digoksinas", "members": ["Digoxin"]},
+    "digoxin_raiser": {
+        "lt": "digoksino koncentraciją didinantys vaistai",
+        "members": ["Amiodarone", "Dronedarone", "Clarithromycin", "Erythromycin", "Verapamil",
+                    "Quinidine", "Itraconazole"],
+    },
+    "fluoroquinolone": {
+        "lt": "fluorochinolonai",
+        "members": ["Ciprofloxacin", "Levofloxacin", "Moxifloxacin", "Ofloxacin", "Norfloxacin"],
+    },
+    "systemic_corticosteroid": {
+        "lt": "sisteminiai kortikosteroidai",
+        "members": ["Prednisolone", "Prednisone", "Methylprednisolone", "Dexamethasone",
+                    "Hydrocortisone", "Betamethasone"],
+    },
 }
 
 # --------------------------------------------------------------------------
@@ -267,6 +352,132 @@ RULES: list[dict] = [
      "effect": "Staigus ir pavojingas kraujospūdžio kritimas, alpimas.",
      "mechanism": "Abi grupės plečia kraujagysles per cGMP kelią – poveikis stipriai sustiprėja.",
      "advice": "Derinys draudžiamas."},
+    # --- Papildyta 2026-11-30 ---
+    {"id": "nsaid_bp", "a": ["nsaid"], "b": ["acei_arb", "diuretic"], "level": "Moderate",
+     "effect": "Silpnesnis kraujospūdį mažinančio ar šlapimą varančio vaisto poveikis; "
+               "didesnė inkstų pažeidimo rizika (ypač senyviems, esant skysčių trūkumui).",
+     "mechanism": "NVNU slopina prostaglandinų gamybą inkstuose – organizmas sulaiko natrį ir "
+                  "vandenį, mažėja inkstų kraujotaka.",
+     "advice": "Trumpam skausmui malšinti, jei tinka, rinkitės paracetamolį. Jei NVNU būtini – "
+               "kuo trumpiau, gerkite pakankamai skysčių, stebėkite kraujospūdį.",
+     "source": "Ibuprofeno, diklofenako ir AKF inhibitorių preparatų charakteristikų santraukos; "
+               "BNF (Interactions)."},
+    {"id": "acei_diuretic", "a": ["acei_arb"], "b": ["potassium_wasting_diuretic"],
+     "level": "Moderate",
+     "effect": "Stipresnis kraujospūdžio sumažėjimas, ypač gydymo pradžioje ar padidinus dozę – "
+               "galvos svaigimas, silpnumas atsistojus; gali keistis elektrolitų ir inkstų rodikliai.",
+     "mechanism": "Abu vaistai mažina kraujospūdį skirtingais keliais; diuretiko sukeltas skysčių "
+                  "netekimas sustiprina AKF inhibitoriaus ar sartano poveikį.",
+     "advice": "Tai dažnas ir dažniausiai tikslingas derinys – nenutraukite gydymo. Atsistokite "
+               "lėtai, sekite kraujospūdį; gydytojas paprastai skiria kraujo tyrimus.",
+     "source": "AKF inhibitorių ir sartanų preparatų charakteristikų santraukos; BNF (Interactions)."},
+    {"id": "diuretic_potassium", "a": ["potassium_wasting_diuretic"], "b": ["potassium_supplement"],
+     "level": "Moderate",
+     "effect": "Kalio kiekis kraujyje gali svyruoti: diuretikas kalį šalina, papildas – papildo.",
+     "mechanism": "Kilpiniai ir tiazidiniai diuretikai didina kalio išsiskyrimą su šlapimu, todėl "
+                  "kalio papildas dažnai skiriamas kartu sąmoningai.",
+     "advice": "Vartokite tiksliai taip, kaip paskirta; kalio papildų savavališkai nepradėkite ir "
+               "nedidinkite. Reguliariai tikrinkite kalio kiekį kraujyje.",
+     "source": "Furozemido ir kalio chlorido preparatų charakteristikų santraukos."},
+    {"id": "nsaid_potassium", "a": ["nsaid"], "b": ["potassium_sparing"], "level": "Moderate",
+     "effect": "Gali padidėti kalio kiekis kraujyje (hiperkalemija) ir suprastėti inkstų funkcija.",
+     "mechanism": "NVNU mažina inkstų kraujotaką ir aldosterono poveikį, todėl kalis prasčiau "
+                  "šalinamas iš organizmo.",
+     "advice": "Venkite ilgalaikio NVNU vartojimo; jei būtina – tikrinkite kalio kiekį ir inkstų "
+               "rodiklius kraujyje.",
+     "source": "Spironolaktono ir NVNU preparatų charakteristikų santraukos; BNF (Interactions)."},
+    {"id": "acid_absorption", "a": ["acid_suppressant"], "b": ["acid_dependent"],
+     "level": "Moderate",
+     "effect": "Gali sumažėti geležies, levotiroksino ar kito vaisto įsisavinimas – jis gali veikti "
+               "silpniau (pvz., lieka mažakraujystė ar pakinta skydliaukės rodikliai).",
+     "mechanism": "Šie vaistai įsisavinami geriau rūgščioje skrandžio terpėje, o PSI ir H2 "
+                  "blokatoriai rūgštingumą mažina.",
+     "advice": "Ilgai vartojant kartu, gydytojas gali patikrinti atitinkamus kraujo rodiklius "
+               "(hemoglobiną, feritiną, TSH). Dozės savavališkai nekeiskite.",
+     "source": "Levotiroksino (Euthyrox) ir geležies preparatų charakteristikų santraukos."},
+    {"id": "calcium_iron", "a": ["calcium_salt"], "b": ["iron_salt"], "level": "Moderate",
+     "effect": "Kalcis sumažina geležies įsisavinimą – geležies preparatas gali veikti silpniau.",
+     "mechanism": "Vartojami kartu, kalcis ir geležis konkuruoja dėl įsisavinimo žarnyne.",
+     "advice": "Vartokite atskirai – su bent 2 val. pertrauka (tiksliai – pakuotės lapelyje).",
+     "source": "Geležies preparatų charakteristikų santraukos."},
+    {"id": "inducer_anticoag", "a": ["cyp3a4_inducer"], "b": ["oral_anticoagulant"],
+     "level": "Major",
+     "effect": "Silpnesnis antikoaguliacinis poveikis – didesnė trombų ir insulto rizika; staiga "
+               "nutraukus induktorių (pvz., jonažolę), varfarino poveikis gali per daug sustiprėti.",
+     "mechanism": "Induktorius pagreitina antikoagulianto skaidymą kepenyse (CYP fermentai, "
+                  "P-glikoproteinas), todėl kraujyje jo lieka mažiau.",
+     "advice": "Jonažolės ir kitų induktorių su antikoaguliantais venkite. Jei jau vartojate – "
+               "staiga nenutraukite, pasitarkite su gydytoju (gali reikėti INR kontrolės).",
+     "source": "MHRA/CSM įspėjimas dėl jonažolės (2000); apiksabano ir rivaroksabano preparatų "
+               "charakteristikų santraukos."},
+    {"id": "vka_potentiation", "a": ["vka"], "b": ["vka_potentiator"], "level": "Major",
+     "effect": "Stipresnis varfarino poveikis (didėja INR) – kraujavimo rizika.",
+     "mechanism": "Šie vaistai lėtina varfarino skaidymą kepenyse (CYP2C9/CYP3A4) arba keičia "
+                  "žarnyno bakterijų gaminamo vitamino K kiekį.",
+     "advice": "Pradedant ar baigiant gydymą šiuo vaistu, dažniau tikrinkite INR; stebėkite "
+               "kraujavimo požymius. Gydytojas gali sumažinti varfarino dozę.",
+     "source": "Varfarino preparatų charakteristikų santrauka; BNF (Interactions)."},
+    {"id": "vka_paracetamol", "a": ["vka"], "b": ["paracetamol"], "level": "Moderate",
+     "effect": "Reguliariai kelias dienas vartojant paracetamolį, gali padidėti INR ir "
+               "kraujavimo rizika.",
+     "mechanism": "Paracetamolio metabolitai gali trikdyti nuo vitamino K priklausomų krešėjimo "
+                  "faktorių gamybą.",
+     "advice": "Pavienės paracetamolio dozės paprastai saugios ir dažnai rekomenduojamos vietoje "
+               "NVNU. Vartojant reguliariai – pasakykite gydytojui, gali reikėti patikrinti INR.",
+     "source": "Varfarino preparatų charakteristikų santrauka; Stockley's Drug Interactions."},
+    {"id": "ethanol_paracetamol", "a": ["ethanol"], "b": ["paracetamol"], "level": "Moderate",
+     "effect": "Didesnė kepenų pažeidimo rizika, ypač reguliariai vartojant alkoholį.",
+     "mechanism": "Alkoholis skatina toksiško paracetamolio metabolito susidarymą ir mažina "
+                  "kepenų apsaugines atsargas (glutationą).",
+     "advice": "Nevartokite alkoholio su paracetamoliu; jei alkoholį vartojate reguliariai, "
+               "pasitarkite dėl saugios paros dozės.",
+     "source": "Paracetamolio preparatų charakteristikų santraukos."},
+    {"id": "ethanol_metformin", "a": ["ethanol"], "b": ["metformin"], "level": "Moderate",
+     "effect": "Didesnė pieno rūgšties acidozės ir hipoglikemijos rizika.",
+     "mechanism": "Alkoholis trikdo pieno rūgšties šalinimą kepenyse ir sustiprina gliukozės "
+                  "kiekio kraujyje mažėjimą.",
+     "advice": "Venkite didesnio alkoholio kiekio; ypač nevartokite jo badaujant.",
+     "source": "Metformino preparatų charakteristikų santraukos."},
+    {"id": "clopidogrel_ppi", "a": ["clopidogrel"], "b": ["cyp2c19_ppi"], "level": "Moderate",
+     "effect": "Silpnesnis klopidogrelio poveikis – didesnė trombozės rizika.",
+     "mechanism": "Omeprazolas ir esomeprazolas slopina CYP2C19 fermentą, kuris klopidogrelį "
+                  "paverčia veikliąja forma.",
+     "advice": "Paprastai rekomenduojama kito PSI (pvz., pantoprazolo) – pasitarkite su gydytoju.",
+     "source": "EMA: klopidogrelio preparato charakteristikų santrauka (Plavix)."},
+    {"id": "ace_allopurinol", "a": ["ace_inhibitor"], "b": ["allopurinol"], "level": "Moderate",
+     "effect": "Didesnė padidėjusio jautrumo reakcijų (bėrimo) ir leukocitų sumažėjimo rizika, "
+               "ypač esant sutrikusiai inkstų funkcijai.",
+     "mechanism": "Tikslus mechanizmas neaiškus; aprašyti pavieniai sunkių reakcijų atvejai.",
+     "advice": "Pastebėję bėrimą, karščiavimą ar dažnas infekcijas, kreipkitės į gydytoją.",
+     "source": "Kaptoprilio ir alopurinolio preparatų charakteristikų santraukos."},
+    {"id": "simva_limit", "a": ["simva_lova"], "b": ["simva_limit"], "level": "Moderate",
+     "effect": "Didesnė simvastatino koncentracija – raumenų pažeidimo (miopatijos) rizika.",
+     "mechanism": "Vaistas lėtina simvastatino skaidymą (CYP3A4).",
+     "advice": "Vartojant kartu, simvastatino dozė paprastai ribojama (pvz., ne daugiau kaip "
+               "20 mg su amlodipinu ar amiodaronu). Raumenų skausmą ar silpnumą praneškite gydytojui.",
+     "source": "FDA (2011) simvastatino dozavimo rekomendacijos; simvastatino preparatų "
+               "charakteristikų santraukos."},
+    {"id": "digoxin_raise", "a": ["digoxin"], "b": ["digoxin_raiser"], "level": "Major",
+     "effect": "Padidėjusi digoksino koncentracija – apsinuodijimo požymiai (pykinimas, regėjimo "
+               "sutrikimai, lėtas ar nereguliarus pulsas).",
+     "mechanism": "Šie vaistai slopina P-glikoproteiną ir mažina digoksino šalinimą.",
+     "advice": "Paprastai mažinama digoksino dozė ir tikrinama jo koncentracija kraujyje – "
+               "pasitarkite su gydytoju.",
+     "source": "Digoksino preparatų charakteristikų santrauka; BNF (Interactions)."},
+    {"id": "hypokalemia_qt", "a": ["potassium_wasting_diuretic"], "b": ["qt"], "level": "Moderate",
+     "effect": "Diuretiko sukeltas kalio ar magnio trūkumas didina pavojingų širdies ritmo "
+               "sutrikimų riziką.",
+     "mechanism": "Mažas kalio kiekis papildomai ilgina QT intervalą.",
+     "advice": "Reguliariai tikrinkite kalio ir magnio kiekį kraujyje; esant širdies plakimui ar "
+               "alpimui – skubiai kreipkitės į gydytoją.",
+     "source": "Amiodarono ir diuretikų preparatų charakteristikų santraukos."},
+    {"id": "fq_steroid", "a": ["fluoroquinolone"], "b": ["systemic_corticosteroid"],
+     "level": "Moderate",
+     "effect": "Didesnė sausgyslių uždegimo ir plyšimo rizika (ypač vyresniems nei 60 m.).",
+     "mechanism": "Abu vaistai neigiamai veikia sausgyslių audinį – rizika sumuojasi.",
+     "advice": "Pajutę skausmą ar patinimą sausgyslės srityje (dažniausiai ties kulnu), nutraukite "
+               "fizinį krūvį ir kreipkitės į gydytoją.",
+     "source": "EMA (2018) fluorochinolonų saugumo įspėjimas."},
 ]
 
 # Daugiavaistė taisyklė: „trigubas smūgis“ inkstams.
@@ -287,6 +498,13 @@ EXTRA_SUBSTANCES = {
 CURATED_SOURCE_GRAPEFRUIT = ("Bailey DG ir kt. Grapefruit–medication interactions. CMAJ 2013;185(4):309–316; "
                              "FDA: Grapefruit Juice and Some Drugs Don't Mix")
 CURATED_PAIRS: list[dict] = [
+    {"a": "Acetaminophen", "b": "Tramadol", "level": "Minor",
+     "source": "Tramadolio ir paracetamolio fiksuotos kombinacijos (pvz., Zaldiar) preparato "
+               "charakteristikų santrauka",
+     "effect": "Kliniškai reikšmingos sąveikos nėra – šie vaistai gaminami ir kaip vienas "
+               "kombinuotas preparatas.",
+     "mechanism": "Skausmą malšina skirtingais mechanizmais, todėl derinami tikslingai.",
+     "advice": "Neviršykite bendros paracetamolio paros dozės, jei vartojate ir kitų jo turinčių vaistų."},
     *[{"a": "Grapefruit juice", "b": d, "level": lvl, "source": CURATED_SOURCE_GRAPEFRUIT,
        "effect": "Padidėjusi vaisto koncentracija kraujyje ir šalutinis poveikis.",
        "mechanism": "Greipfrutų furanokumarinai slopina žarnyno CYP3A4."}

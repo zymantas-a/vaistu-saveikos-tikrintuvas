@@ -55,7 +55,7 @@ docker build -t saveikos . && docker run -p 8501:8501 saveikos
 | DDInter (v1 atsisiuntimai, 14 ATC failų) | 234 981 unikali pora, 1 971 medžiaga | Pagrindinė sąveikų bazė |
 | ↳ su žinomu sunkumu | Major 39 082 · Moderate 143 748 · Minor 9 736 | AI modelio mokymas |
 | ↳ sunkumas nežinomas („Unknown“) | 42 415 | AI modelio taikymas programėlėje |
-| Rankinė žinių bazė (`src/knowledge.py`) | 22 rizikos klasės, 13 porinių taisyklių + 1 trijų vaistų taisyklė, 249 LT pavadinimai, 128 prekiniai ir 37 buitiniai pavadinimai | Paaiškinimai, LT atpažinimas |
+| Rankinė žinių bazė (`src/knowledge.py`) | 46 rizikos klasės, 31 porinė taisyklė + 1 trijų vaistų taisyklė (su aprašymais ir šaltiniais), 249 LT pavadinimai, 133 prekiniai ir 41 buitinis pavadinimas | Paaiškinimai, LT atpažinimas |
 | Literatūros įrašai | Greipfrutų sultys (11 porų), kofermentas Q10 | Medžiagos, kurių DDInter neturi |
 
 Valymas: dublikatų šalinimas, porų simetrizavimas (A,B)=(B,A), konfliktuojantiems
@@ -101,7 +101,7 @@ yra vaisto poros (žr. `src/data_prep.py`). Duomenų pasiskirstymas – `reports
 
 **Užduotis:** pagal vaistų poros požymius prognozuoti sąveikos sunkumą (3 klasės).
 
-**Požymiai (64):** abiejų vaistų ATC grupės, farmakologinės rizikos klasės, suveikusios
+**Požymiai (104):** abiejų vaistų ATC grupės, farmakologinės rizikos klasės, suveikusios
 taisyklės, vietinio vartojimo forma, papildo žymė ir vaisto „istorija“ (sąveikų skaičius,
 Major/Minor dalis). Istorijos požymiai mokymo eilutėms skaičiuojami **out-of-fold** (5 dalys),
 kad nebūtų tikslo nutekėjimo.
@@ -126,21 +126,21 @@ Pilna lentelė: `reports/metrics_table.md`, `reports/metrics.json`.
 | Modelis | Accuracy | F1 (macro) | F1 (weighted) | F1 Minor | F1 Major |
 |---|---|---|---|---|---|
 | B0: dažniausia klasė | 0.746 | 0.285 | 0.638 | 0.000 | 0.000 |
-| B1: taisyklės | 0.752 | 0.306 | 0.652 | 0.000 | 0.061 |
-| B2: logistinė regresija | 0.521 | 0.431 | 0.569 | 0.201 | 0.471 |
-| **P: LightGBM** | **0.888** | **0.789** | **0.885** | **0.654** | **0.787** |
-| P: LightGBM (subalansuoti svoriai) | 0.837 | 0.751 | 0.846 | 0.608 | 0.757 |
+| B1: taisyklės | 0.752 | 0.307 | 0.653 | 0.000 | 0.064 |
+| B2: logistinė regresija | 0.542 | 0.451 | 0.587 | 0.235 | 0.476 |
+| **P: LightGBM** | **0.890** | **0.796** | **0.887** | **0.669** | **0.789** |
+| P: LightGBM (subalansuoti svoriai) | 0.843 | 0.760 | 0.852 | 0.627 | 0.761 |
 
 **2 eksperimentas – nauji vaistai** (10 % vaistų visai neįtraukti į mokymą): LightGBM
-macro F1 **0.578** (accuracy 0.758), logistinė regresija 0.423.
+macro F1 **0.581** (accuracy 0.761), logistinė regresija 0.436.
 
 **Tikimybių kalibravimas** (1 eksperimento testo imtis, grafikas `08_kalibravimas.png`):
 
 | Rodiklis (mažiau – geriau) | LightGBM | Bazinis (klasių dažniai) |
 |---|---|---|
-| Brier balas | **0.165** | 0.399 |
-| Log-loss | **0.287** | 0.693 |
-| ECE | 0.019 | ≈0 |
+| Brier balas | **0.162** | 0.399 |
+| Log-loss | **0.281** | 0.693 |
+| ECE | 0.017 | ≈0 |
 
 Prognozuotos tikimybės gana gerai atitinka tikrus dažnius. Didelės rizikos klasei modelis
 šiek tiek per daug užtikrintas (pvz., prognozė 75 % → tikras dažnis ~66 %), mažos rizikos –
@@ -164,7 +164,7 @@ recall, bet sumažino precision ir macro F1.
   (87 %), nors kliniškai šis derinys dažnai skiriamas sąmoningai. Priežastis – kalio
   chloridas turi daug „Major“ sąveikų, ir modelis tai perkelia į šią porą. Todėl programėlėje
   kiekviena AI prognozė žymima „AI prognozė – naudokite atsargiai“.
-- 44 % Minor porų klasifikuojamos kaip Moderate (konfuzijos matrica `04_*.png`).
+- apie 45 % Minor porų klasifikuojamos kaip Moderate (konfuzijos matrica `04_*.png`).
 
 ## 6. Įspėjimų logika („naudoti atsargiai“)
 
