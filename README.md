@@ -9,6 +9,8 @@ programėlė aiškiai įspėja naudotis atsargiai.
 
 ![Pavyzdys](docs/screenshots/pavyzdys_1.png)
 
+🎬 **Vaizdo demonstracija (~70 s):** [docs/demo.mp4](docs/demo.mp4)
+
 ---
 
 ## Greitas paleidimas

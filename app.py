@@ -36,7 +36,9 @@ EXAMPLES = {
     "Skydliaukė + mineralai": "Euthyrox 50\nKalcis\nGeležis\nOmeprazolas",
 }
 
-st.set_page_config(page_title="Vaistų sąveikų tikrintuvas", page_icon="💊", layout="wide")
+MASCOT = os.path.join(ROOT, "assets", "kapsule.png")
+st.set_page_config(page_title="Vaistų sąveikų tikrintuvas",
+                   page_icon=MASCOT if os.path.exists(MASCOT) else "💊", layout="wide")
 
 st.markdown("""
 <style>
@@ -100,7 +102,12 @@ with st.sidebar:
                "☎️ Apsinuodijimų informacija (VVKT): **+370 5 236 2052**")
 
 # ------------------------------------------------------------------ Antraštė
-st.markdown("## 💊 Vaistų ir papildų sąveikų tikrintuvas")
+h_img, h_txt = st.columns([1, 11], vertical_alignment="center")
+with h_img:
+    if os.path.exists(MASCOT):
+        st.image(MASCOT, width=78)
+with h_txt:
+    st.markdown("## Vaistų ir papildų sąveikų tikrintuvas")
 st.info("**Informacinis mokomasis įrankis.** Jis nepakeičia gydytojo ar vaistininko konsultacijos. "
         "Nekeiskite ir nenutraukite paskirto gydymo vien remdamiesi šiais rezultatais.", icon="ℹ️")
 
