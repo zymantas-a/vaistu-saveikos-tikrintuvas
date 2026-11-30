@@ -27,6 +27,7 @@ Apdoroti duomenys ir apmokytas modelis jau yra repozitorijoje. Norint viską atk
 python -m src.data_prep     # DDInter CSV -> data/processed/   (~5 s)
 python -m src.train         # eksperimentai, grafikai, modelis   (~4 min)
 python -m pytest -q         # 22 testai
+python -m src.fetch_data    # ar šaltinio duomenys pasikeitė (nieko nekeičia)
 ```
 
 Docker:
@@ -90,6 +91,10 @@ yra vaisto poros (žr. `src/data_prep.py`). Duomenų pasiskirstymas – `reports
 | `src/features.py` | Taisyklių variklis ir modelio požymiai |
 | `src/train.py` | Eksperimentai, metrikos, grafikai, galutinis modelis |
 | `src/checker.py` | Tikrinimo logika ir įspėjimai |
+| `src/provenance.py` | Duomenų versijos ir SHA-256 sumos → `data/sources.json` |
+| `src/fetch_data.py` | Patikrina, ar šaltinio duomenys pasikeitė (automatiniam atnaujinimui) |
+| `src/quality_gate.py` | Kokybės vartai: ar naujas modelis ne prastesnis už senąjį |
+| `.github/workflows/atnaujinimas.yml` | Mėnesinis automatinis atnaujinimas (GitHub Actions) |
 | `tests/` | pytest testai |
 
 ## 4. Modelis
@@ -199,6 +204,30 @@ ATC grupės išvestos netiesiogiai; naudojama DDInter v1, o ne naujesnė 2.0 ver
 automatiškai po `src.train`) fiksuoja duomenų versiją, šaltinį, atsisiuntimo datą, kiekvieno
 failo eilučių skaičių ir SHA-256 kontrolinę sumą, žinių bazės atnaujinimo datą (`KB_UPDATED`
 faile `src/knowledge.py`) ir modelio mokymo datą. Ši informacija rodoma ir programėlėje.
+
+## 8.1 Automatinis duomenų atnaujinimas (MLOps)
+
+Projekte įdiegtas periodinis duomenų atnaujinimas su **kokybės vartais** ir **žmogaus
+patvirtinimu** (`.github/workflows/atnaujinimas.yml`). Kiekvieno mėnesio 1 d. GitHub Actions:
+
+1. atsisiunčia DDInter failus ir palygina jų SHA-256 sumas su `data/sources.json`
+   (`src/fetch_data.py`). Jei niekas nepasikeitė, darbas baigiamas – modelis be reikalo nemokomas;
+2. jei duomenys pasikeitė: paruošia duomenis, iš naujo apmoko modelį ir paleidžia testus;
+3. **kokybės vartai** (`src/quality_gate.py`): macro F1 ≥ 0,75, accuracy ≥ 0,80, macro F1 nukrito
+   ne daugiau kaip 0,02, Brier balas pablogėjo ne daugiau kaip 0,02, palyginti su ankstesniu modeliu;
+4. jei vartai praeiti – sukuriamas **Pull Request** su metrikų palyginimu. Naujas modelis į
+   programėlę patenka **tik žmogui jį peržiūrėjus ir patvirtinus** (Merge); tada Streamlit Cloud
+   atsinaujina pats.
+
+**Vienkartinis įjungimas GitHub'e:** *Settings → Actions → General → Workflow permissions*:
+pažymėti **Read and write permissions** ir **Allow GitHub Actions to create and approve pull
+requests**. Rankinis paleidimas: *Actions → Duomenų atnaujinimas → Run workflow* (galima pažymėti
+„Apmokyti iš naujo net jei duomenys nepasikeitė“).
+
+**Ko automatika nedaro:** papildomos žinių bazės (`src/knowledge.py` – LT ir prekiniai
+pavadinimai, taisyklės) ji neatnaujina – tai daroma rankiniu būdu. DDInter atnaujinamas retai, o
+naudojama kopija statiška, todėl dažniausiai rezultatas bus „pakeitimų nėra“. Perėjimui prie
+DDInter 2.0 reikėtų pakeisti šaltinį `src/fetch_data.py` ir pritaikyti `src/data_prep.py`.
 
 ## 9. Literatūra
 

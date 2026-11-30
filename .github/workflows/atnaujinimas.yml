@@ -1,0 +1,105 @@
+# Periodinis duomenų atnaujinimas su kokybės vartais ir žmogaus patvirtinimu (MLOps)
+#
+# Kas mėnesį patikrina, ar pasikeitė DDInter duomenys. Jei taip – paruošia duomenis,
+# iš naujo apmokytų modelį, paleidžia testus ir kokybės vartus. Jei viskas gerai,
+# sukuria Pull Request: modelis į programėlę patenka TIK žmogui jį patvirtinus.
+#
+# Rankinis paleidimas: GitHub → Actions → „Duomenų atnaujinimas“ → Run workflow.
+
+name: Duomenų atnaujinimas
+
+on:
+  schedule:
+    - cron: "17 6 1 * *"   # kiekvieno mėnesio 1 d. 06:17 UTC (≈ 08:17 Lietuvos laiku)
+  workflow_dispatch:
+    inputs:
+      force:
+        description: "Apmokyti iš naujo net jei duomenys nepasikeitė"
+        type: boolean
+        default: false
+
+permissions:
+  contents: write
+  pull-requests: write
+
+concurrency:
+  group: duomenu-atnaujinimas
+  cancel-in-progress: false
+
+jobs:
+  atnaujinti:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - name: Atsisiųsti kodą
+        uses: actions/checkout@v4
+
+      - name: Paruošti Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+
+      - name: Įdiegti bibliotekas
+        run: pip install -r requirements.txt
+
+      - name: Patikrinti, ar pasikeitė duomenys
+        id: fetch
+        run: python -m src.fetch_data --apply
+
+      - name: Nuspręsti, ar mokyti
+        id: decide
+        run: |
+          if [ "${{ steps.fetch.outputs.changed }}" = "true" ]; then
+            echo "run=true" >> "$GITHUB_OUTPUT"
+            echo "reason=DDInter šaltinio failai pasikeitė, todėl duomenys paruošti ir modelis apmokytas iš naujo." >> "$GITHUB_OUTPUT"
+          elif [ "${{ inputs.force }}" = "true" ]; then
+            echo "run=true" >> "$GITHUB_OUTPUT"
+            echo "reason=Rankinis paleidimas: modelis apmokytas iš naujo su tais pačiais duomenimis." >> "$GITHUB_OUTPUT"
+          else
+            echo "run=false" >> "$GITHUB_OUTPUT"
+            echo "Duomenys nepasikeitė – mokyti nereikia." >> "$GITHUB_STEP_SUMMARY"
+          fi
+
+      - name: Išsaugoti ankstesnes metrikas
+        if: steps.decide.outputs.run == 'true'
+        run: cp reports/metrics.json /tmp/senos_metrikos.json
+
+      - name: Paruošti duomenis
+        if: steps.decide.outputs.run == 'true'
+        run: python -m src.data_prep
+
+      - name: Apmokyti modelį
+        if: steps.decide.outputs.run == 'true'
+        run: python -m src.train
+
+      - name: Paleisti testus
+        if: steps.decide.outputs.run == 'true'
+        run: python -m pytest -q
+
+      - name: Kokybės vartai
+        if: steps.decide.outputs.run == 'true'
+        run: |
+          status=0
+          python -m src.quality_gate \
+            --old /tmp/senos_metrikos.json \
+            --new reports/metrics.json \
+            --summary /tmp/pr_aprasymas.md \
+            --reason "${{ steps.decide.outputs.reason }}" || status=$?
+          cat /tmp/pr_aprasymas.md >> "$GITHUB_STEP_SUMMARY"
+          exit $status
+
+      - name: Sukurti Pull Request peržiūrai
+        if: steps.decide.outputs.run == 'true'
+        uses: peter-evans/create-pull-request@v7
+        with:
+          branch: auto/duomenu-atnaujinimas
+          delete-branch: true
+          commit-message: "Automatinis duomenų atnaujinimas ir modelio mokymas"
+          title: "Automatinis duomenų atnaujinimas – reikia patvirtinimo"
+          body-path: /tmp/pr_aprasymas.md
+          labels: automatinis-atnaujinimas
+          add-paths: |
+            data/**
+            models/**
+            reports/**
