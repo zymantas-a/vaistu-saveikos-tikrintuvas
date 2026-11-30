@@ -71,7 +71,7 @@
     "Major"
   ],
   "balanced": false,
-  "best_iteration": 968,
+  "best_iteration": 636,
   "trained_on_pairs": 192566,
   "model_choice": "P: LightGBM",
   "trained_at": "2026-11-30"
