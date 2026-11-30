@@ -3,10 +3,10 @@
 | Modelis | Accuracy | Precision (macro) | Recall (macro) | F1 (macro) | F1 (weighted) | F1 Minor | F1 Moderate | F1 Major |
 |---|---|---|---|---|---|---|---|---|
 | B0: dažniausia klasė | 0.746 | 0.249 | 0.333 | 0.285 | 0.638 | 0.000 | 0.855 | 0.000 |
-| B1: taisyklės | 0.752 | 0.531 | 0.343 | 0.306 | 0.652 | 0.000 | 0.857 | 0.061 |
-| B2: logistinė regresija | 0.523 | 0.452 | 0.560 | 0.432 | 0.570 | 0.201 | 0.622 | 0.472 |
-| P: LightGBM | 0.888 | 0.856 | 0.751 | 0.789 | 0.885 | 0.654 | 0.927 | 0.786 |
-| P: LightGBM (subalansuoti svoriai) | 0.835 | 0.701 | 0.843 | 0.751 | 0.845 | 0.613 | 0.885 | 0.754 |
+| B1: taisyklės | 0.752 | 0.526 | 0.344 | 0.307 | 0.653 | 0.000 | 0.857 | 0.064 |
+| B2: logistinė regresija | 0.521 | 0.450 | 0.558 | 0.430 | 0.568 | 0.200 | 0.619 | 0.472 |
+| P: LightGBM | 0.887 | 0.848 | 0.762 | 0.794 | 0.885 | 0.669 | 0.927 | 0.788 |
+| P: LightGBM (subalansuoti svoriai) | 0.835 | 0.699 | 0.841 | 0.748 | 0.844 | 0.607 | 0.885 | 0.754 |
 
 Geriausias modelis: **P: LightGBM**
 
@@ -14,11 +14,11 @@ Geriausias modelis: **P: LightGBM**
 
 | Modelis | Accuracy | Precision (macro) | Recall (macro) | F1 (macro) | F1 (weighted) | F1 Minor | F1 Moderate | F1 Major |
 |---|---|---|---|---|---|---|---|---|
-| B0: dažniausia klasė | 0.729 | 0.243 | 0.333 | 0.281 | 0.615 | 0.000 | 0.843 | 0.000 |
-| B1: taisyklės | 0.738 | 0.551 | 0.348 | 0.310 | 0.637 | 0.000 | 0.848 | 0.084 |
-| B2: logistinė regresija | 0.512 | 0.452 | 0.545 | 0.423 | 0.556 | 0.173 | 0.597 | 0.498 |
-| P: LightGBM | 0.758 | 0.619 | 0.553 | 0.578 | 0.750 | 0.364 | 0.843 | 0.526 |
-| P: LightGBM (subalansuoti svoriai) | 0.676 | 0.514 | 0.603 | 0.527 | 0.702 | 0.267 | 0.780 | 0.534 |
+| B0: dažniausia klasė | 0.738 | 0.246 | 0.333 | 0.283 | 0.626 | 0.000 | 0.849 | 0.000 |
+| B1: taisyklės | 0.745 | 0.545 | 0.346 | 0.309 | 0.645 | 0.000 | 0.853 | 0.073 |
+| B2: logistinė regresija | 0.532 | 0.436 | 0.501 | 0.416 | 0.582 | 0.136 | 0.641 | 0.470 |
+| P: LightGBM | 0.763 | 0.613 | 0.547 | 0.571 | 0.756 | 0.329 | 0.847 | 0.537 |
+| P: LightGBM (subalansuoti svoriai) | 0.719 | 0.541 | 0.610 | 0.564 | 0.732 | 0.332 | 0.809 | 0.550 |
 
 Geriausias modelis: **P: LightGBM**
 
@@ -26,6 +26,6 @@ Geriausias modelis: **P: LightGBM**
 
 | Rodiklis | LightGBM | Bazinis (klasių dažniai) |
 |---|---|---|
-| Brier balas (mažiau – geriau) | 0.1652 | 0.3990 |
-| Log-loss (mažiau – geriau) | 0.2867 | 0.6928 |
-| ECE (mažiau – geriau) | 0.0185 | 0.0000 |
+| Brier balas (mažiau – geriau) | 0.1655 | 0.3990 |
+| Log-loss (mažiau – geriau) | 0.2851 | 0.6928 |
+| ECE (mažiau – geriau) | 0.0068 | 0.0000 |
