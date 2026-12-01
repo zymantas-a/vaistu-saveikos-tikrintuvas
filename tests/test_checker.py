@@ -151,3 +151,17 @@ def test_rules_never_lower_ddinter_level(checker):
 def test_curated_overrides_ai(checker):
     r = _pair(checker, ["Paracetamolis", "Tramadolis"], "Acetaminophen", "Tramadol")
     assert r.source == "Literatūra" and r.level == "Minor"
+
+
+def test_vlk_brands_recognized(checker):
+    """Prekiniai pavadinimai iš VLK kompensuojamųjų vaistų kainyno (vaistininkės pastaba)."""
+    for q, sub in [("Elicea", "Escitalopram"), ("Ezoleta 10 mg", "Ezetimibe"),
+                   ("Concor", "Bisoprolol"), ("Euthyrox 50", "Levothyroxine")]:
+        e = checker.resolve(q)[0]
+        assert e.res.status == "exact" and e.substances == [sub], (q, e.res.status, e.substances)
+
+
+def test_missing_substances_clearly_flagged(checker):
+    for q in ["Mounjaro", "Tirzepatidas", "Diaprel"]:
+        e = checker.resolve(q)[0]
+        assert e.res.status == "not_in_db" and not e.substances, q

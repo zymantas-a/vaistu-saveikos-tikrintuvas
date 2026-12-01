@@ -8,6 +8,8 @@
 """
 from __future__ import annotations
 
+import csv
+import os
 import re
 import unicodedata
 from dataclasses import dataclass, field
@@ -88,9 +90,25 @@ class Resolution:
     score: float = 100.0
 
 
+VLK_PATH = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
+                        "data", "vlk_brands.csv")
+UNKNOWN_TIP = ("Patarimas: įrašykite veikliąją medžiagą (bendrinį pavadinimą) – ji nurodyta ant "
+               "pakuotės po prekiniu pavadinimu, pvz., „escitalopramas“. Arba nurodykite sudėtį "
+               "skliaustuose: „Pavadinimas (magnis, vitaminas B6)“.")
+
+
+def load_vlk() -> list[dict]:
+    """VLK kainyno prekiniai pavadinimai (sugeneruoti src/import_vlk.py)."""
+    if not os.path.exists(VLK_PATH):
+        return []
+    with open(VLK_PATH, encoding="utf-8") as f:
+        return list(csv.DictReader(f))
+
+
 class Matcher:
-    def __init__(self, substance_names: list[str]):
+    def __init__(self, substance_names: list[str], use_vlk: bool = True):
         self.names = list(substance_names)
+        self.vlk_missing: dict[str, tuple[str, str]] = {}   # prekinis -> (bendrinis LT, ATC)
         self.index: dict[str, tuple[list[str], str, str | None]] = {}
         self.stem_index: dict[str, str] = {}
 
@@ -114,6 +132,20 @@ class Matcher:
             add(re.sub(r"\s*\(.*?\)", "", lt), [en], f"{lt} ({en})")
         for brand, subs in K.BRANDS.items():
             add(brand, subs, f"{brand} → " + " + ".join(subs), K.BRAND_NOTES.get(brand))
+        # VLK kainyno prekiniai pavadinimai (rankinis sąrašas turi pirmenybę)
+        self.vlk_brands: dict[str, list[str]] = {}
+        known = set(self.names)
+        for r in (load_vlk() if use_vlk else []):
+            subs = [s for s in r["substances"].split(";") if s in known]
+            if r["status"] == "ok" and subs:
+                if clean(r["brand"]) not in self.index:
+                    self.vlk_brands[r["brand"]] = subs
+                add(r["brand"], subs, f"{r['brand']} → " + " + ".join(subs))
+            elif r["status"] == "partial" and subs:
+                add(r["brand"], subs, f"{r['brand']} → " + " + ".join(subs),
+                    f"Dalies sudėties ({r['missing']}) duomenų bazėje nėra – jos sąveikos netikrinamos.")
+            elif r["status"] == "not_in_db":
+                self.vlk_missing.setdefault(clean(r["brand"]), (r["generic_lt"], r["atc"]))
         self._choices = list(self.index.keys())
 
     def resolve(self, query: str) -> Resolution:
@@ -135,6 +167,11 @@ class Matcher:
         if q in self.index:
             subs, label, note = self.index[q]
             return Resolution(query, "exact", subs, label, note)
+        if q in self.vlk_missing:
+            gen, atc = self.vlk_missing[q]
+            return Resolution(query, "not_in_db", label=f"{gen.lower()} (ATC {atc})",
+                              note="Preparatas atpažintas pagal VLK kainyną, bet jo veikliosios medžiagos "
+                                   "DDInter duomenų bazėje nėra – sąveikos NETIKRINAMOS.")
         stem = lt_stem(q)
         if stem in self.stem_index:
             n = self.stem_index[stem]
@@ -180,8 +217,7 @@ class Matcher:
             return Resolution(query, "suggest", [], "", "Nepavyko vienareikšmiškai atpažinti.", sugg,
                               sugg[0][1])
         return Resolution(query, "unknown", note="Pavadinimas neatpažintas – šios medžiagos sąveikos "
-                                                 "netikrinamos. Patarimas: nurodykite sudėtį skliaustuose, "
-                                                 "pvz., „Pavadinimas (magnis, vitaminas B6)“.")
+                                                 "netikrinamos. " + UNKNOWN_TIP)
 
     def _resolve_composition(self, query: str, name: str, inner: str) -> Resolution:
         """Vartotojo nurodyta sudėtis skliaustuose."""

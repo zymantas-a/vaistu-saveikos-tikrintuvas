@@ -26,7 +26,7 @@ Apdoroti duomenys ir apmokytas modelis jau yra repozitorijoje. Norint viską atk
 ```bash
 python -m src.data_prep     # DDInter CSV -> data/processed/   (~5 s)
 python -m src.train         # eksperimentai, grafikai, modelis   (~8 min)
-python -m pytest -q         # 27 testai
+python -m pytest -q         # 29 testai
 python -m src.fetch_data    # ar šaltinio duomenys pasikeitė (nieko nekeičia)
 ```
 
@@ -56,6 +56,7 @@ docker build -t saveikos . && docker run -p 8501:8501 saveikos
 | ↳ su žinomu sunkumu | Major 39 082 · Moderate 143 748 · Minor 9 736 | AI modelio mokymas |
 | ↳ sunkumas nežinomas („Unknown“) | 42 415 | AI modelio taikymas programėlėje |
 | Rankinė žinių bazė (`src/knowledge.py`) | 46 rizikos klasės, 31 porinė taisyklė + 1 trijų vaistų taisyklė (su aprašymais ir šaltiniais), 249 LT pavadinimai, 133 prekiniai ir 41 buitinis pavadinimas | Paaiškinimai, LT atpažinimas |
+| VLK Kompensuojamųjų vaistinių preparatų kainynas (2027 m. I pusm. projektas) | 3 071 eilutė → 1 682 prekiniai pavadinimai (1 516 susieti su 432 DDInter medžiagomis; 141 pavadinimo medžiagų DDInter nėra) | Lietuvos rinkos prekinių pavadinimų atpažinimas |
 | Literatūros įrašai | Greipfrutų sultys (11 porų), kofermentas Q10 | Medžiagos, kurių DDInter neturi |
 
 Valymas: dublikatų šalinimas, porų simetrizavimas (A,B)=(B,A), konfliktuojantiems
@@ -87,6 +88,8 @@ yra vaisto poros (žr. `src/data_prep.py`). Duomenų pasiskirstymas – `reports
 | `app.py` | Streamlit sąsaja (tikrinimas, modelio rezultatai, apie) |
 | `src/data_prep.py` | DDInter → `data/processed/` |
 | `src/knowledge.py` | Rizikos klasės, taisyklės, LT ir prekiniai pavadinimai |
+| `src/import_vlk.py` | VLK kainynas → `data/vlk_brands.csv` (prekinis pavadinimas → medžiaga) |
+| `src/report.py` | Spausdinama ataskaita vaistininkui |
 | `src/matching.py` | Pavadinimų atpažinimas |
 | `src/features.py` | Taisyklių variklis ir modelio požymiai |
 | `src/train.py` | Eksperimentai, metrikos, grafikai, galutinis modelis |
@@ -196,7 +199,7 @@ recall, bet sumažino precision ir macro F1.
 ## 8. Ribotumai
 
 DDInter v1 neturi mechanizmų tekstų; neįvertinamos dozės, amžius, inkstų ir kepenų funkcija;
-dalies LT populiarių medžiagų bazėje nėra; prekinių pavadinimų sąrašas nepilnas; atskirų
+dalies Lietuvoje dažnai skiriamų medžiagų DDInter v1 nėra (pvz., kandesartanas, moksonidinas, lerkanidipinas, gliklazidas, tirzepatidas – iš viso 77 kainyno medžiagos; programa jas atpažįsta ir aiškiai praneša, kad sąveikos netikrinamos); nekompensuojamų vaistų prekiniai pavadinimai atpažįstami tik iš rankinio sąrašo; atskirų
 vaistų šalutiniai poveikiai (SIDER) neįtraukti – rodomi tik derinių galimi poveikiai;
 ATC grupės išvestos netiesiogiai; naudojama DDInter v1, o ne naujesnė 2.0 versija.
 
@@ -223,6 +226,8 @@ patvirtinimu** (`.github/workflows/atnaujinimas.yml`). Kiekvieno mėnesio 1 d. G
 pažymėti **Read and write permissions** ir **Allow GitHub Actions to create and approve pull
 requests**. Rankinis paleidimas: *Actions → Duomenų atnaujinimas → Run workflow* (galima pažymėti
 „Apmokyti iš naujo net jei duomenys nepasikeitė“).
+
+**VLK kainyno atnaujinimas (kas pusmetį, rankiniu būdu):** naują kainyno Excel failą įdėkite į `data/raw/vlk/` ir paleiskite `python -m src.import_vlk data/raw/vlk/<failas>.xlsx`. Modelio iš naujo mokyti nereikia – prekiniai pavadinimai jo požymiams įtakos neturi.
 
 **Ko automatika nedaro:** papildomos žinių bazės (`src/knowledge.py` – LT ir prekiniai
 pavadinimai, taisyklės) ji neatnaujina – tai daroma rankiniu būdu. DDInter atnaujinamas retai, o

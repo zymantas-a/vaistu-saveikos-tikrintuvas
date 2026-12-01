@@ -138,7 +138,7 @@ def lt_name(sub: str) -> str:
 def option_map() -> dict[str, list[str]]:
     """Sąrašo pasirinkimai: medžiagos (LT pirma) ir prekiniai pavadinimai -> medžiagos."""
     m = {display_name(s): [s] for s in checker.all_names}
-    for brand, subs in K.BRANDS.items():
+    for brand, subs in list(K.BRANDS.items()) + list(checker.matcher.vlk_brands.items()):
         label = f"{brand} – " + ", ".join(lt_name(s) for s in subs)
         m.setdefault(label, list(subs))
     return dict(sorted(m.items(), key=lambda kv: kv[0].lower()))
@@ -305,8 +305,11 @@ def render_results():
                 msgs.append(f"**{e.query}** – {e.res.label}: šios medžiagos duomenų bazėje nėra")
             else:
                 msgs.append(f"**{e.query}** – neatpažinta")
-        st.warning("Nepatikrinta: " + "; ".join(msgs) + ". Jei tai papildas, įrašykite sudėtį "
-                   "skliaustuose, pvz., *Aterolip (raudonųjų mielių ryžiai, berberinas)*.", icon="⚠️")
+        st.warning("Nepatikrinta: " + "; ".join(msgs) + ".\n\n**Ką daryti:** įrašykite veikliąją "
+                   "medžiagą (bendrinį pavadinimą) – ji nurodyta ant pakuotės po prekiniu pavadinimu, "
+                   "pvz., *escitalopramas*. Papildams sudėtį galima nurodyti skliaustuose: "
+                   "*Aterolip (raudonųjų mielių ryžiai, berberinas)*. Jei medžiagos duomenų bazėje "
+                   "nėra, sąveikas pasitikslinkite pas vaistininką.", icon="⚠️")
 
     with st.expander(f"Kaip atpažinti preparatai ({len(ok)} iš {len(entries)})"):
         icon = {"exact": "✅", "approx": "🟡", "confirmed": "☑️", "suggest": "❓",

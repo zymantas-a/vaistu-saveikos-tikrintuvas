@@ -767,6 +767,9 @@ BRAND_NOTES = {
 # 7. Populiarios medžiagos, kurių DDInter v1 NETURI (svarbu įspėti vartotoją)
 # --------------------------------------------------------------------------
 NOT_IN_DB: dict[str, str] = {
+    # Nauji vaistai (registruoti po DDInter v1 sudarymo) ir nekompensuojami – ne VLK kainyne
+    "tirzepatidas": "Tirzepatidas (Mounjaro)", "tirzepatide": "Tirzepatidas (Mounjaro)",
+    "mounjaro": "Tirzepatidas (Mounjaro)",
     "metamizolas": "Metamizolas (Analginas)", "metamizole": "Metamizolas (Analginas)",
     "analginas": "Metamizolas (Analginas)", "analgin": "Metamizolas (Analginas)",
     "nimesulidas": "Nimesulidas (Nimesil)", "nimesil": "Nimesulidas (Nimesil)",
