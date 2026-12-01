@@ -16,7 +16,7 @@ import streamlit as st
 from src import knowledge as K
 from src.checker import LEVEL_LT, Checker, display_name
 from src.matching import SKIP, split_input
-from src.report import build_report
+from src.report import build_report_pdf
 
 ROOT = os.path.dirname(os.path.abspath(__file__))
 E = html.escape
@@ -420,7 +420,7 @@ def render_results():
                     unsafe_allow_html=True)
 
     # ---------------- Ataskaita vaistininkui ir CSV
-    rep_html = build_report(
+    rep_pdf = build_report_pdf(
         [{"query": e.query, "recognized": " + ".join(display_name(s) for s in e.res.substances)
           or ("nėra duomenų bazėje" if e.res.status == "not_in_db" else "neatpažinta")}
          for e in entries],
@@ -439,9 +439,9 @@ def render_results():
     rep.to_csv(buf, index=False)
     st.write("")
     d1, d2, _ = st.columns([3, 2, 3])
-    d1.download_button("🖨️ Ataskaita vaistininkui", rep_html.encode("utf-8"),
-                       "saveiku_ataskaita.html", "text/html", type="primary", width="stretch",
-                       help="Atsisiųskite, atidarykite ir atspausdinkite arba parodykite telefone.")
+    d1.download_button("🖨️ Ataskaita vaistininkui (PDF)", rep_pdf,
+                       "saveiku_ataskaita.pdf", "application/pdf", type="primary", width="stretch",
+                       help="PDF failas: atsispausdinkite arba parodykite vaistininkui telefone.")
     d2.download_button("⬇️ CSV lentelė", buf.getvalue().encode("utf-8-sig"),
                        "saveiku_ataskaita.csv", "text/csv", width="stretch")
 

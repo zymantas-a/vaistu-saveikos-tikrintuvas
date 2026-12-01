@@ -5,5 +5,6 @@ numpy>=1.26            # testuota 2.5.3
 scikit-learn>=1.4      # testuota 1.9.1
 lightgbm>=4.3          # testuota 4.7.0
 rapidfuzz>=3.6         # testuota 3.14.6
+fpdf2>=2.7             # testuota 2.9.0 (PDF ataskaita)
 matplotlib>=3.8        # testuota 3.11.2
 pytest>=8              # testams

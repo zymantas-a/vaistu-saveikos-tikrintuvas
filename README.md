@@ -26,7 +26,7 @@ Apdoroti duomenys ir apmokytas modelis jau yra repozitorijoje. Norint viską atk
 ```bash
 python -m src.data_prep     # DDInter CSV -> data/processed/   (~5 s)
 python -m src.train         # eksperimentai, grafikai, modelis   (~8 min)
-python -m pytest -q         # 29 testai
+python -m pytest -q         # 30 testų
 python -m src.fetch_data    # ar šaltinio duomenys pasikeitė (nieko nekeičia)
 ```
 

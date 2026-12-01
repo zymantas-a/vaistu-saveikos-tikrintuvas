@@ -165,3 +165,12 @@ def test_missing_substances_clearly_flagged(checker):
     for q in ["Mounjaro", "Tirzepatidas", "Diaprel"]:
         e = checker.resolve(q)[0]
         assert e.res.status == "not_in_db" and not e.substances, q
+
+
+def test_report_pdf_with_lithuanian_text():
+    from src.report import build_report_pdf
+    pdf = build_report_pdf([{"query": "Žuvų taukai", "recognized": "Omega-3"}],
+                           ("Rasta pavojingų derinių", "Pasitarkite su vaistininku."), [],
+                           [{"title": "Ibuprofenas + Varfarinas", "level": "Major", "source": "Duomenų bazė",
+                             "effect": "Kraujavimo rizika.", "advice": "Nevartokite kartu."}], [], [])
+    assert pdf[:5] == b"%PDF-" and len(pdf) > 5000
